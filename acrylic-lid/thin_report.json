@@ -1,0 +1,29 @@
+{
+ "limit_mm": 0.8,
+ "voxel_mm": 0.15,
+ "parts": {
+  "Tray": [],
+  "Cover": [
+   {
+    "part": "Cover",
+    "volume_mm3": 0.52,
+    "thickness_about_mm": 0.6,
+    "z": [
+     10.6,
+     12.3
+    ],
+    "y": [
+     42.1,
+     43.8
+    ],
+    "x": [
+     -59.8,
+     -59.4
+    ]
+   }
+  ],
+  "Travel_lid": [],
+  "Slider": [],
+  "Display_rest": []
+ }
+}

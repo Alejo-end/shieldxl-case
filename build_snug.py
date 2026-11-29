@@ -1,0 +1,1096 @@
+# Snug two part case for the shieldXL (20230615) on a Raspberry Pi 4.
+# It is a rework of loopmasta/shieldXL-case v55 (GPL v3): same outer size, same lid layout.
+# The board stack drops straight down into the tray. Four floor screws hold the Pi, and four lid screws clamp cover, shield and tray.
+# A printed slider in the front wall moves the TRS MIDI type switch S1, and a 1 mm acrylic window is glued under the display opening.
+#
+# Run:   /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+# Any parameter below can be set from the shell, for example:
+#        KEYS=round OUT=round-keys /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+#
+# Frame: origin at the case centre, X to the right, Y to the back (the 6.35 mm jacks), Z up from the outer bottom.
+# Board: X = kicad_x - 66.02, Y = 41.22 - kicad_y, with the KiCad origin at the corner of the board outline.
+# Tags:  [U] upstream case v55, [K] KiCad board file, [N] the maker's 3D model of the part, [D] data sheet,
+#        [P] a choice made here, [E] estimate.
+import os, sys, json, math
+import FreeCAD as App, Part, Mesh, MeshPart
+from FreeCAD import Vector as V
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+HERE = os.environ.get("SNUGDIR", HERE)
+sys.path.insert(0, HERE)
+REF = os.path.join(HERE, "ref")
+PARAMS = []
+
+
+def p(name, default, note):
+    v = os.environ.get(name, default)
+    if not isinstance(default, str):
+        v = type(default)(float(v)) if not isinstance(default, bool) else str(v) not in ("0", "False", "false", "")
+    PARAMS.append((name, v, note))
+    return v
+
+
+KEYS = p("KEYS", "square", "[P] square: 19 mm holes for Choc keycaps. round: 13 mm holes for the upstream printed caps")
+LIDKIND = p("TOPKIND", "printed", "[P] printed: the cover has its own lid. acrylic: the cover is a ring, and the 138 x 92 top panel of the shieldXL kit closes it")
+ACR_T = p("ACR_T", 3.0, "[P] thickness of the acrylic panel")
+INSERT = p("INSERT", False, "[P] False: 2.2 mm holes, the M2.5 screw cuts its thread. True: 3.2 mm holes for brass inserts M2.5 x 3.5 x 4 as upstream, but the columns leave only 0.3 mm of wall beside a 4 mm insert (jack and Pi edge on each side)")
+ACRYLIC = LIDKIND == "acrylic"
+OUT = p("OUT", "acrylic-lid" if ACRYLIC else KEYS + "-keys", "[P] output folder inside this folder")
+SPACER = p("SPACER", 0.0, "[P] height of the PCB spacer under the Choc switches (1.6 if you fitted them). Only the drawing uses it")
+HDMI = p("HDMI", False, "[P] open the two micro HDMI windows")
+PIAUDIO = p("PIAUDIO", False, "[P] True: a hole for a plug in the Pi's own 3.5 mm jack. False: the jack is not used. Its barrel reaches to 0.5 mm from the outer face, so the wall cannot be solid: the opening is as small as the barrel, and a tongue of the cover closes the slot above it")
+FEET = p("FEET", True, "[P] four 0.4 mm recesses for 8 mm stick-on feet, so the floor vents can breathe")
+CHECK = p("CHECK", True, "[P] run the fit checks (about a minute)")
+RENDER = p("RENDER", True, "[P] write the PNG pictures")
+REALJACK = p("REALJACK", True, "[P] also check the makers' jack models against tray and cover")
+PICS = p("PICS", "fast", "[P] fast: plain jacks in the pictures. fine: the makers' jack models, about eight minutes more")
+
+HX, HY = 69.0, 46.0                 # [U] half of the outer size 138 x 92
+H = p("H", 27.0, "[P] outer height. Upstream 26.9. 27.0 puts every level on a 0.2 mm layer")
+WALL = p("WALL", 2.0, "[U] wall")
+FLOOR = p("FLOOR", 2.0, "[U] floor")
+LID = p("LID", 2.0, "[U] lid")
+RC = p("RC", 3.0, "[P] outer corner radius. Upstream 1.0")
+CH = p("CH", 0.8, "[P] chamfer on the bottom edge, light, as the H2H case")
+CH_TOP = p("CH_TOP", 0.4, "[P] chamfer on the top edge, crisp, as the H2H case")
+V_LINE = p("V_LINE", 0.3, "[P] the shadow line: a 45 deg chamfer on each part at the split, as the H2H case. 0: none")
+FRAME_LINE = p("FRAME_LINE", False, "[P] True: a V groove around the printed lid, so the lid reads as a plate set in a frame. False: the lid face is one flat surface")
+EDGE = p("EDGE", 0.4, "[P] 45 deg chamfer on the outer edge of every opening: lid holes and ports")
+ZS = p("ZS", 10.6, "[U] split level on the left, front and back walls. The 6.35 mm jack axis is 0.3 below it")
+ZLIP = p("ZLIP", 14.0, "[P] top of the lip, and split level on the right wall. The 3.5 mm jack axis is 0.3 above it")
+LIP_T = p("LIP_T", 1.2, "[P] lip thickness. Upstream 1.0")
+LIP_GAP = p("LIP_GAP", 0.2, "[U] gap between the lip and the cover wall")
+SNAP = p("SNAP", 0.30, "[U] how far a snap bump reaches into the cover wall. Less is easier to open")
+SNAP_OUT = p("SNAP_OUT", 0.8, "[P] height of the ramp that holds. Upstream 0.5 (45 deg). Higher is easier to open")
+KNOB_H = p("KNOB_H", 17.0, "[P] room above the lid inside the travel lid. Measure your tallest knob and add 1")
+PIN_CLR = p("PIN_CLR", 0.2, "[P] radial gap between a locating pin and its hole in the shield")
+HOLD_GAP = p("HOLD_GAP", 0.1, "[P] gap between the cover posts and the shield. The cover seats on the rim of the tray, and the lid screws close this gap. 0 seats the cover on the board too")
+JACK_R = p("JACK_R", 5.65, "[P] hole radius for the 6.35 mm jack nose. Its thread is 10.87 across in the Neutrik model [N]. The nut bears on the ring around the hole. Upstream 6.23")
+MIDI_R = p("MIDI_R", 2.8, "[P] hole radius for the 3.5 mm jack nose (5.0 mm). Upstream: 8 mm wide notch")
+JACK_PAD = p("JACK_PAD", 0.2, "[P] gap between the back wall and the front face of the jack bodies. The nuts close it")
+NUTS = p("NUTS", True, "[P] a seat in the back wall for the nuts of the 6.35 mm jacks (Neutrik NRJ-NUT-B, 15 mm across flats, 4.75 thick)")
+NUT_SEAT = p("NUT_SEAT", 1.0, "[P] depth of the seat. The nose is 7.9 long: with 1.0 the 4.75 mm nut has thread on all its length")
+DISPLAY = p("DISPLAY", True, "[P] hold the display: a printed rest under its board, pins in two of its holes, and posts of the lid that press on its board")
+DISP_PRELOAD = p("DISP_PRELOAD", 0.4, "[P] how far the display board bends each of the four springs under the lid")
+TL_GRIP = p("TL_GRIP", 0.1, "[P] how far each grip rib of the travel lid presses into the case wall")
+EDGE_S = p("EDGE_S", 0.25, "[P] chamfer on the small ports of the right wall. They stand close together, and 0.4 leaves no flat between them")
+PORT_R = p("PORT_R", 2.0, "[P] corner radius of the USB-C window. 2.0 still takes the largest plug (12.35 x 6.5) and leaves 1.0 mm below the 3.5 mm jack hole. It was 1.5, with 0.65 mm")
+SLIDER = p("SLIDER", True, "[P] a printed slider in the front wall for S1, the TRS MIDI type A or B switch under the shield. The tray then closes the SD slot above the card")
+SL_C = p("SL_C", 0.2, "[P] sliding gap on each side of the slider, for PETG. 0.15 is tighter")
+GLASS = p("GLASS", True, "[P] a pocket under the display opening for a laser cut acrylic window. Printed lid only")
+GLASS_T = p("GLASS_T", 1.0, "[P] thickness of the acrylic window. 1.0 is the only stock size that fits inside the 2 mm lid")
+CORNER = p("CORNER", True, "[K] a fifth lid screw at shield hole B, the front left corner, as the kit has. Printed lid only")
+RIBS = p("RIBS", True, "[P] stiffening ribs under the printed lid and inside the travel lid")
+
+Z_PI = 4.4                          # [U] Pi underside
+PI_T = 1.4                          # [D] Pi board
+GAP = 11.0                          # [D] header and standoffs between the Pi and the shield
+SH_T = 1.6                          # [K]
+ZSB = Z_PI + PI_T + GAP             # shield underside 16.8
+SCREW_HEAD_Z = 2.6                  # [P] the floor screws' heads bear here, 2.6 above the outer bottom
+# Screws, all M2.5 [D]. Clearance holes 2.8, thread-cutting holes 2.2.
+R_CLR, R_TAP = 1.4, 1.1
+CAP_R, CAP_K = 2.25, 2.5            # socket head cap screw (ISO 4762): head 4.5 across, 2.5 high. Its pocket is 4.8 across
+CSK_R, CSK_TOP = 2.75, 2.85         # countersunk head (ISO 7046, ISO 14581): 90 deg, 1.5 high. Its cone is 5.5 across at the top of the head (the head itself is cut back to 4.7). The cone in the lid is 5.7 across at the face, so the head sits 0.1 below it
+LID_SCREW, FLOOR_SCREW = 16.0, 6.0  # lengths. A countersunk screw is measured with its head
+ZST = ZSB + SH_T                    # shield top 18.4
+ZLU = H - LID                       # lid underside 25.0. The encoder bodies are 6.5 to 6.6 high [N]
+TOP = ZLU + ACR_T if ACRYLIC else H # top of the closed case
+
+
+def bx(k): return k - 66.02
+def by(k): return 41.22 - k
+
+
+JACK_X = [bx(k - 7.23) for k in (19.14, 35.94, 52.79, 69.57)]   # [K] footprint origin, [N] nose axis 7.23 from pad T
+JACK_Z = ZSB - 6.5                  # [N] nose axis above the seating plane
+JACK_Y0 = by(17.21 - 17.0)          # [K] Y of the jack model's origin. Body face 1.0 further, nose tip 8.9 further
+MIDI_Y = [by(40.46), by(66.90)]     # [K] J6, J3
+MIDI_Z = ZSB - 2.5                  # [N]
+HOLE_A, HOLE_D, HOLE_B = (bx(2.929), by(2.949)), (bx(2.929), by(38.831)), (bx(2.929), by(81.241))   # [K] 3.2 mm
+HOLE_C = (bx(74.139), by(2.956))    # [K] 3.0 mm
+PI_HOLES = [(14.0, 17.99), (63.0, 17.99), (14.0, -40.01), (63.0, -40.01)]   # [K] 3.0 mm in the shield, 2.75 in the Pi
+PI_X0, PI_X1, PI_Y0, PI_Y1 = 10.5, 66.5, -43.505, 41.495       # [K]
+ENCS = [(-36.32, 14.58), (33.43, -15.17), (57.55, -15.17)]     # [K] [U]
+SW = [(-54.24, 14.59), (27.07, -32.41), (50.66, -32.39)]       # [K]
+SW_ROUND = [(-54.24, 14.59), (27.07, -32.90), (50.66, -32.89)] # [U] upstream holes and caps
+WINDOW = (-57.9, 9.1, -35.69, -1.39)                           # [U]
+# S1, the TRS MIDI type switch: E-Switch EG1390B on the underside of the shield [K] [D].
+# Body 7.2 x 3.5 x 1.5, knob 1.5 x 1.0, 2.0 long, pointing down. It travels 1.5 along X.
+S1X, S1Y = bx(104.987), by(80.746)
+S1_TRAVEL = 1.5
+# The acrylic window sits under a lip of the lid: the lip is the bezel and hides the glue.
+GLASS_LEDGE, GLASS_LIP, GLASS_GAP = 2.0, 0.8, 0.15            # [P] glue ledge all round, lip thickness, gap on each side for the laser
+# The slider, in the manner of the H2H case: a ribbed grip 8 x 2.6 with 1 mm corners that stands 0.5 out of the wall,
+# and a body behind the wall that is longer than the track. Here the wall is also stepped: the grip runs in a 1 mm deep
+# recess and the neck in a slot, so the 1 mm web between grip and flange holds the slider both ways.
+GRIP_U, GRIP_H, GRIP_R, GRIP_PROUD = 8.0, 2.6, 1.0, 0.3
+SLOT_PLAY = 0.2                      # the fork slot is 1.9 for the 1.5 knob
+SL_HALF = S1_TRAVEL / 2 + SLOT_PLAY - 0.05   # the track stops the slider 0.05 before the knob reaches the end stop of the switch
+FIN_W, FIN_PROUD = 1.6, 1.2          # one fin in the middle of the grip, for a finger tip or a nail
+NECK_U, NECK_H, FLANGE_U = 6.0, 1.6, 11.0
+REC_D = 1.0                         # depth of the recess for the grip. The web behind it is WALL - REC_D
+# The whole underside is one flat face, 0.7 above the Pi's display connector, so the slider prints on it with nothing in the air.
+# A sill on the rim of the tray, 1.2 high, comes up into the track and carries the slider.
+SL_SILL = ZS + 1.2                  # top of the sill
+SL_Z0 = SL_SILL + 0.2               # underside of the slider, drawn in the middle of its vertical play
+SL_TOP = ZSB - 2.0                  # top of flange and fork, 0.5 below the body of the switch
+SL_CY = 0.15                        # gap between the web and the grip, and between the web and the flange
+GLASS_R = 1.0 + GLASS_LEDGE                                    # pocket corner radius: the window corner radius plus the ledge, so the two corners are concentric
+XI, YI = HX - WALL, HY - WALL       # inner faces of the walls, 67 and 44
+RJ = YI - 3.0                       # the right wall is split at ZLIP between -RJ and RJ. The step in the seam is on the flat of the wall, 2 mm from the corner radius
+XL, YL = XI - LIP_GAP, YI - LIP_GAP # outer faces of the lip
+XB, YB = XL - LIP_T, YL - LIP_T     # inner faces of the lip
+
+
+# ---------------------------------------------------------------- helpers
+def box(x0, x1, y0, y1, z0, z1): return Part.makeBox(x1 - x0, y1 - y0, z1 - z0, V(x0, y0, z0))
+
+
+def rbox(x0, x1, y0, y1, z0, z1, r, axis="z"):
+    b = box(x0, x1, y0, y1, z0, z1)
+    if r <= 0: return b
+    def along(e):
+        a, c = e.Vertexes[0].Point, e.Vertexes[-1].Point
+        d = c - a
+        return abs(getattr(d, axis)) > 1e-6
+    return b.makeFillet(r, [e for e in b.Edges if along(e)])
+
+
+def cylz(x, y, z0, z1, r): return Part.makeCylinder(r, z1 - z0, V(x, y, z0), V(0, 0, 1))
+def cylx(y, z, x0, x1, r): return Part.makeCylinder(r, x1 - x0, V(x0, y, z), V(1, 0, 0))
+def cyly(x, z, y0, y1, r): return Part.makeCylinder(r, y1 - y0, V(x, y0, z), V(0, 1, 0))
+
+
+def prism(pts, a0, a1, axis):
+    """pts are (u, z) across the wall. axis x: the wall is normal to X and the prism runs along Y. axis y: the other way."""
+    if axis == "x":
+        f = Part.Face(Part.makePolygon([V(u, a0, z) for u, z in pts] + [V(pts[0][0], a0, pts[0][1])]))
+        return f.extrude(V(0, a1 - a0, 0))
+    f = Part.Face(Part.makePolygon([V(a0, u, z) for u, z in pts] + [V(a0, pts[0][0], pts[0][1])]))
+    return f.extrude(V(a1 - a0, 0, 0))
+
+
+def bump_pts(f, s, h, zs, root=0.3):
+    z0, z1, z2, z3 = zs
+    return [(f - s * root, z0), (f, z0), (f + s * h, z1), (f + s * h, z2), (f, z3), (f - s * root, z3)]
+
+
+def pocket_pts(fw, s, zs, hold):
+    """The pocket for a bump, in a wall whose face is at fw. hold is the flank that keeps the cover on: lo or hi."""
+    z0, z1, z2, z3 = zs
+    h = LIP_GAP + SNAP; d = SNAP + 0.1
+    slo, shi = (z1 - z0) / h, (z3 - z2) / h
+    clo, chi = (0.1, 0.15) if hold == "lo" else (0.15, 0.1)
+    p0 = z0 + LIP_GAP * slo - clo; p3 = z3 - LIP_GAP * shi + chi
+    return [(fw - s * 0.3, p0 - 0.3 * slo), (fw, p0), (fw + s * d, p0 + d * slo), (fw + s * d, p3 - d * shi), (fw, p3), (fw - s * 0.3, p3 + 0.3 * shi)]
+
+
+NOOPS = []
+
+
+def fuse_all(base, parts):
+    """Fuse and stop if a part is lost: the volume must not go down."""
+    for i, q in enumerate(parts):
+        r = base.fuse(q)
+        if r.isNull() or r.Volume < base.Volume - 1e-6:
+            raise RuntimeError("fuse failed, part %d %s" % (i, q.BoundBox))
+        base = r
+    r = base.removeSplitter()
+    if not r.isValid() or len(r.Solids) != 1: raise RuntimeError("fuse gave %d solids, valid %s" % (len(r.Solids), r.isValid()))
+    return r
+
+
+def cut_all(base, tools, shared=0):
+    """Cut and stop on a failure. A tool that removes nothing goes on the list NOOPS and into the report, except the
+    first `shared` tools: those cut tray and cover alike, and some of them touch only one of the two."""
+    for i, t in enumerate(tools):
+        for dx in (0.0, 0.0031, -0.0027):
+            try:
+                tt = t
+                if dx:
+                    tt = t.copy(); tt.translate(V(dx, dx * 0.7, 0))
+                r = base.cut(tt)
+                if not r.isNull() and r.isValid() and r.Volume > 0:
+                    if i >= shared and r.Volume > base.Volume - 1e-7:
+                        b = t.BoundBox; NOOPS.append([round(v, 2) for v in (b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax)])
+                    base = r; break
+            except Exception:
+                pass
+        else:
+            raise RuntimeError("cut failed, tool %d %s" % (i, t.BoundBox))
+    return base
+
+
+def outer(z0, z1): return rbox(-HX, HX, -HY, HY, z0, z1, RC)
+
+
+def face_at(shape, axis, val):
+    """The outer wire of the planar face of shape that lies at axis = val."""
+    for f in shape.Faces:
+        bb = f.BoundBox
+        if abs(getattr(bb, axis.upper() + "Min") - val) < 1e-6 and abs(getattr(bb, axis.upper() + "Max") - val) < 1e-6:
+            return f.OuterWire
+    raise ValueError("no face at %s = %s" % (axis, val))
+
+
+def flare(x0, x1, y0, y1, r, c, axis="z", at=None, out=1):
+    """A 45 deg chamfer tool for the outer edge of a rounded opening. The opening is the
+    rounded box x0..x1, y0..y1 (in the plane normal to axis), its outer face is at `at`, and
+    the outside is in direction `out` along the axis."""
+    a = at - out * c
+    b = at + out * 0.01
+    def rb(g, p, q):
+        if axis == "z": return rbox(x0 - g, x1 + g, y0 - g, y1 + g, min(p, q), max(p, q), r + g, "z")
+        if axis == "x": return rbox(min(p, q), max(p, q), x0 - g, x1 + g, y0 - g, y1 + g, r + g, "x")
+        return rbox(x0 - g, x1 + g, min(p, q), max(p, q), y0 - g, y1 + g, r + g, "y")
+    w0 = face_at(rb(0.0, a, a - out), axis, a)
+    w1 = face_at(rb(c + 0.01, b, b + out), axis, b)
+    return Part.makeLoft([w0, w1], True, True)
+
+
+def cone_at(x, y, z, r, c, d):
+    """A 45 deg chamfer tool for a round hole of radius r whose outer face is at (x, y, z);
+    d is the outward direction, a unit vector along an axis."""
+    base = V(x, y, z) - d * c
+    return Part.makeCone(r, r + c + 0.01, c + 0.01, base, d)
+
+
+def vgroove(z, v):
+    """A ring that cuts a 45 deg V of depth v into the outer faces at height z."""
+    wm = face_at(rbox(-HX + v, HX - v, -HY + v, HY - v, z - 1, z, RC - v), "z", z)
+    wl2 = face_at(rbox(-HX, HX, -HY, HY, z - v - 1, z - v, RC), "z", z - v)
+    wh2 = face_at(rbox(-HX, HX, -HY, HY, z + v, z + v + 1, RC), "z", z + v)
+    inner = Part.makeLoft([wl2, wm, wh2], True, True)
+    return box(-HX - 2, HX + 2, -HY - 2, HY + 2, z - v, z + v).cut(inner)
+
+
+RIGHT = None   # the part of the right wall where the split is at ZLIP, set below
+
+
+def shadow_line():
+    """The shadow line along the real split: at ZS all round, at ZLIP on the right wall."""
+    if V_LINE <= 0: return []
+    m = box(XI - 0.5, HX + 2, -RJ, RJ, -1, H + 1)
+    v = V_LINE
+    step = [Part.Face(Part.makePolygon([V(HX + 0.01, y - v - 0.01, ZS), V(HX + 0.01, y + v + 0.01, ZS), V(HX - v, y, ZS), V(HX + 0.01, y - v - 0.01, ZS)])).extrude(V(0, 0, ZLIP - ZS)) for y in (-RJ, RJ)]
+    return [vgroove(ZS, V_LINE).cut(m), vgroove(ZLIP, V_LINE).common(m)] + step     # the two steps of the seam get the same V
+
+
+BUMP_Z = (ZS + 0.4, ZS + 0.4 + SNAP_OUT, ZS + 0.8 + SNAP_OUT, ZS + 1.6 + SNAP_OUT)   # lip bumps: the low ramp holds
+TAB_Z = (ZLIP - 2.6, ZLIP - 1.8, ZLIP - 1.4, ZLIP - 1.4 + SNAP_OUT)                  # cover tab bump: the high ramp holds
+JTAB = [0.5 * (JACK_X[i] + JACK_X[i + 1]) for i in range(3)]
+BUMPS = ([("L", -24.0, -16.0), ("L", 16.0, 24.0), ("F", -45.0, -37.0), ("F", -8.0, 0.0)]
+         )    # none on the back wall: no thin tabs between the jacks, two screws hold it
+TAB_Y = (24.0, 37.0); TAB_BUMP = (26.5, 34.5)
+USBC = (-32.3, 13.0, 4.15, 10.75, 4.9)       # [D] centre Y, window width, z0, z1, half width of the body channel
+HDMIS = [(-17.5, 11.0, 4.2, 10.5, 3.7), (-4.0, 11.0, 4.2, 10.5, 3.7)]   # [D]
+AUDIO = (10.5, Z_PI + PI_T + 3.0, 4.2)       # [D] centre Y, axis Z, hole radius
+AUDIO_R0 = 3.3                               # [P] opening for the barrel alone (6.0), when the jack is not used
+# One pin hole for each LED, 1.2 mm, with a funnel on the inside. (x, z, the part that carries it)
+LEDS = [(bx(93.45), ZSB - 0.4, "cover"), (bx(97.59), ZSB - 0.4, "cover"),      # [K] shield D1 (red) and D2 (blue), 0603 on the underside, 2.3 behind the board edge
+        (51.15, Z_PI + PI_T + 0.6, "tray"), (57.45, Z_PI + PI_T + 0.6, "tray")]  # [N] the two LEDs of the Pi 4, from the Pi model of the shieldXL repository, 2.5 to 3.7 behind the board edge
+LED_R = 0.6
+# The display: Newhaven NHD-2.7-12864, from the upstream placeholder [U]. Board 82 x 47.5 x 1.0, four 2.5 mm holes on 77 x 42.5.
+DISP_DX, DISP_DY = HOLE_B[0] + 62.9, HOLE_B[1] + 39.88      # [K] the display holes sit on shield holes B and D: 0.19 left, 0.14 front of the upstream placeholder
+DISP_X0, DISP_X1, DISP_Y0, DISP_Y1 = -65.4 + DISP_DX, 16.6 + DISP_DX, -42.38 + DISP_DY, 5.12 + DISP_DY
+DISP_GLASS = (-61.5 + DISP_DX, 12.7 + DISP_DX, -42.38 + DISP_DY, 0.62 + DISP_DY)     # the glass on the board. Nothing of the case touches it
+DISP_HOLES = [(x + DISP_DX, y + DISP_DY) for x, y in [(-62.9, -39.88), (-62.9, 2.62), (14.1, -39.88), (14.1, 2.62)]]
+DISP_GAP = 3.0                                # shield to display board: the thickness of the printed rest
+DISP_Z0 = ZST + DISP_GAP                      # underside of the display board, 21.4
+DISP_Z1 = DISP_Z0 + 1.0                       # top of the display board, 22.4
+PIN_TOP = ZST + 1.3                           # the tray pins at shield holes B and D go through the shield into the rest
+NUT_AF, NUT_T = 15.0, 4.75                    # [D] Neutrik NRJ-NUT-B
+NOSE_R = 5.45                                 # [N] the thread of the jack nose, 10.87 across, from 1.0 to 8.2 of the nose. The tip is 8.9 across
+ETH_TOP = Z_PI + PI_T + 16.5                  # one top for the Ethernet and USB opening. USB is 16.0 high [D]
+KEY_TRIM = {2: 0.4}                           # the right edge of the third square key hole stands 0.4 in, clear of the screw cone beside it
+SD_PTS = [(31.0, -1), (46.0, -1), (46.0, 4.5), (44.5, 6.0), (32.5, 6.0), (31.0, 4.5)]   # SD opening with the slider: 45 deg haunches, a 12 mm bridge
+VENT_X = [14.5 + 6.0 * i for i in range(7)]  # [U]
+VENT_Y = [(-33.0, -5.0), (4.0, 30.0)]        # [U]
+FOOT = [(-59.0, -36.0), (-59.0, 36.0), (55.5, -39.2), (55.5, 37.5)]
+
+
+def lip_mask(z0, z1):
+    return [box(-HX - 1, -60.0, -HY - 1, 40.0, z0, z1),              # left wall, up to the column at the back left
+            box(-HX - 1, PI_X0 - 0.6, -HY - 1, -40.0, z0, z1),       # front wall, left of the Pi
+            box(JACK_X[3] + JACK_R + 2.0, 12.0, 40.0, HY + 1, z0, z1)]   # back wall, only between the last jack and the Ethernet jack
+
+
+def side_solid(side, pts_fn, a0, a1):
+    if side == "L": return prism(pts_fn(-XL, -1), a0, a1, "x")
+    if side == "F": return prism(pts_fn(-YL, -1), a0, a1, "y")
+    if side == "B": return prism(pts_fn(YL, 1), a0, a1, "y")
+
+
+def port_edges():
+    """The outer edges of the port openings, chamfered as the H2H case frames its ports.
+    The same tools cut the tray and the cover, so a hole split at its axis gets one chamfer."""
+    if EDGE <= 0: return []
+    if NUTS:                                                # one seat for the four nuts. A 15 mm nut needs 17.4 to turn, and the jacks are 16.8 apart
+        x0, x1, z0, z1 = JACK_X[0] - 9.0, JACK_X[3] + 9.0, -4.0, JACK_Z + 9.0       # it runs out through the bottom edge
+        t = [rbox(x0, x1, HY - NUT_SEAT, HY + 1, z0, z1, 3.0, "y"), flare(x0, x1, z0, z1, 3.0, EDGE, "y", HY, 1)]
+    else:
+        t = [cone_at(x, HY, JACK_Z, JACK_R, EDGE, V(0, 1, 0)) for x in JACK_X]
+    t += [rbox(12.3, 65.35, YI - 0.1, HY + 1, Z_PI + PI_T - 0.3, ETH_TOP, 0.6, "y"),       # Ethernet and USB: one opening with round corners, in tray and cover
+          flare(12.3, 65.35, Z_PI + PI_T - 0.3, ETH_TOP, 0.6, EDGE, "y", HY, 1)]
+    t += [cone_at(HX, y, MIDI_Z, MIDI_R, EDGE_S, V(1, 0, 0)) for y in MIDI_Y]
+    y, w, z0, z1, hb = USBC
+    t.append(flare(y - w / 2, y + w / 2, z0, z1, PORT_R, EDGE_S, "x", HX))
+    if HDMI:
+        for y, w, z0, z1, hb in HDMIS:
+            t.append(flare(y - w / 2, y + w / 2, z0, z1, 1.5, EDGE_S, "x", HX))
+    if PIAUDIO:
+        y, z, r = AUDIO
+        t.append(cone_at(HX, y, z, r, EDGE_S, V(1, 0, 0)))
+    for x, z, part in LEDS:                                 # pin hole, 0.3 chamfer outside, funnel from 4 mm inside
+        t.append(cyly(x, z, -HY - 1, -YI + 0.5, LED_R))
+        t.append(cone_at(x, -HY, z, LED_R, 0.3, V(0, -1, 0)))
+        t.append(Part.makeCone(2.0, LED_R, 1.2, V(x, -YI + 0.01, z), V(0, -1, 0)))
+    if SLIDER:                                              # the SD opening
+        try:
+            f0 = Part.Face(Part.makePolygon([V(x, -HY + EDGE, z) for x, z in SD_PTS + SD_PTS[:1]]))
+            f1 = f0.makeOffset2D(EDGE + 0.01, join=2); f1.translate(V(0, -EDGE - 0.01, 0))
+            t.append(Part.makeLoft([f0.OuterWire, f1.OuterWire], True, True))
+        except Exception as ex:
+            print("SD chamfer failed", ex)
+    return t
+
+
+# ---------------------------------------------------------------- tray
+def build_tray(snaps=True):
+    t = outer(0, ZS)
+    t = t.makeChamfer(CH, [e for e in t.Edges if e.BoundBox.ZMax < 1e-6])
+    t = t.cut(rbox(-XI, XI, -YI, YI, FLOOR, ZS + 1, RC - WALL))
+    adds = []
+    # the lip and its base. They stand only where nothing of the board stack has to pass on its way down.
+    base = rbox(-XI - 0.3, XI + 0.3, -YI - 0.3, YI + 0.3, FLOOR - 0.3, ZS, RC - WALL).cut(box(-XB, XB, -YB, YB, 0, ZS + 1))
+    lip = rbox(-XL, XL, -YL, YL, ZS - 0.5, ZLIP, max(RC - WALL - LIP_GAP, 0.1))
+    lip = lip.makeChamfer(0.4, [e for e in lip.Edges if e.BoundBox.ZMin > ZLIP - 1e-6])   # lead-in for the cover
+    lip = lip.cut(box(-XB, XB, -YB, YB, 0, ZLIP + 1))
+    for m in lip_mask(0, ZLIP + 1):
+        adds.append(base.common(m)); adds.append(lip.common(m))
+    # the right wall goes up to ZLIP as one port panel, with a tongue that centres the cover
+    adds.append(outer(ZS - 0.5, ZLIP).common(box(XI, HX + 1, -RJ, RJ, 0, ZLIP + 1)))
+    adds.append(box(XI, XI + 0.9, -RJ + 0.2, RJ - 0.2, ZLIP - 0.3, ZLIP + 1.4))
+    # back wall: bring the inner face up to the jack bodies
+    # It is one solid block with the wall. Before, it ended at YB + 0.2 and stood as a 0.4 mm fin with a 1.2 mm trench behind it.
+    adds.append(box(JACK_X[0] - 9.3, JACK_X[3] + 9.6, JACK_Y0 + 1.0 + JACK_PAD, YI + 0.2, FLOOR - 0.2, ZS))
+    # columns under the shield. A, C and D carry a locating pin.
+    cols = [(-XL, -60.8, 35.2, YL), (5.95, 10.2, 34.0, YL), (-XL, -60.6, -0.6, 5.4), (-XL, -60.6, -33.0, -27.0), (-56.0, -50.0, -YL, -40.6)]
+    if ACRYLIC or DISPLAY: cols.append((-XL, -60.0, -YL, -36.6))   # at shield hole B. Acrylic: the fourth panel screw goes into it. Printed lid: it carries a pin for the display rest
+    keep = rbox(-XL, XL, -YL, YL, 0, ZSB + 1, max(RC - WALL - LIP_GAP, 0.1))      # stay clear of the cover's rounded inner corners
+    for x0, x1, y0, y1 in cols:
+        adds.append(box(x0, x1, y0, y1, FLOOR - 0.2, ZSB).common(keep))
+    # column C cannot be wider: a jack body is 0.3 from it on one side, and the Pi passes 0.3 from it on the other on its way down
+    pins = [(HOLE_D, 3.2, DISPLAY)] + ([(HOLE_C, 3.0, False)] if ACRYLIC else []) + ([(HOLE_B, 3.2, True)] if DISPLAY and not ACRYLIC and not CORNER else [])
+    for (x, y), d, tall in pins:                            # a tall pin goes through the shield into the display rest
+        r = d / 2 - PIN_CLR; zt = (PIN_TOP if tall else ZSB + 1.4) - 0.4
+        adds.append(cylz(x, y, ZSB - 0.2, zt, r))
+        adds.append(Part.makeCone(r, r - 0.4, 0.4, V(x, y, zt), V(0, 0, 1)))
+    # a boss under each of the four Pi holes: four floor screws hold the Pi to the tray.
+    # Wide where the screw head sits, 3.0 at the top, inside the Pi's 6 mm keep-out round each hole.
+    for x, y in PI_HOLES:
+        adds.append(cylz(x, y, FLOOR - 0.2, Z_PI - 0.8, 3.7))
+        adds.append(cylz(x, y, FLOOR - 0.2, Z_PI, 3.0))
+    if snaps:
+        for side, a0, a1 in BUMPS:
+            adds.append(side_solid(side, lambda f, s: bump_pts(f, s, LIP_GAP + SNAP, BUMP_Z), a0, a1))
+    if SLIDER:                                              # the sill under the slider: wide in the recess, narrower in the slot, 0.2 from the cover on each side
+        du = (GRIP_U + S1_TRAVEL) / 2 + SL_C - LIP_GAP; dn = (NECK_U + S1_TRAVEL) / 2 + SL_C - LIP_GAP
+        adds.append(box(S1X - du, S1X + du, -HY, -HY + REC_D, ZS - 0.1, SL_SILL))
+        adds.append(box(S1X - dn, S1X + dn, -HY + REC_D - 0.01, -YI, ZS - 0.1, SL_SILL))
+    t = fuse_all(t, adds)
+
+    cuts = shadow_line() + port_edges(); n_shared = len(cuts)
+    for x in JACK_X:                                        # 6.35 mm jacks: saddle in the wall, slot in the lip
+        cuts.append(cyly(x, JACK_Z, JACK_Y0, HY + 1, JACK_R))
+    y, w, z0, z1, hb = USBC                                 # right wall: USB-C window, and a channel for the body on its way down
+    cuts.append(rbox(XI - 0.5, HX + 1, y - w / 2, y + w / 2, z0, z1, PORT_R, "x"))
+    cuts.append(box(XI - 0.1, XI + 1.0, y - hb, y + hb, z1 - 2.0, ZLIP + 2))
+    if HDMI:
+        for y, w, z0, z1, hb in HDMIS:
+            cuts.append(rbox(XI - 0.5, HX + 1, y - w / 2, y + w / 2, z0, z1, 1.5, "x"))
+            cuts.append(box(XI - 0.1, XI + 1.0, y - hb, y + hb, z1 - 2.0, ZLIP + 2))
+    else:
+        for y, w, z0, z1, hb in HDMIS:
+            cuts.append(box(XI - 0.1, XI + 1.0, y - hb, y + hb, Z_PI + PI_T - 0.6, ZLIP + 2))
+    y, z, r = AUDIO
+    if PIAUDIO:
+        cuts.append(cylx(y, z, XI - 0.5, HX + 1, r))
+        cuts.append(box(XI - 0.5, HX + 1, y - r, y + r, z, ZLIP + 2))
+    else:                                                   # only the barrel passes: a 6.6 mm slot. The cover closes it above the barrel
+        cuts.append(cylx(y, z, XI - 0.5, HX + 1, AUDIO_R0))
+        cuts.append(box(XI - 0.5, HX + 1, y - AUDIO_R0, y + AUDIO_R0, z, ZLIP + 2))
+    for y in MIDI_Y:                                        # 3.5 mm jacks: saddle in the panel, slot through the tongue
+        cuts.append(cylx(y, MIDI_Z, XI - 0.5, HX + 1, MIDI_R))
+        cuts.append(box(XI - 0.5, XI + 1.2, y - MIDI_R, y + MIDI_R, MIDI_Z, ZLIP + 2))
+    if snaps:                                               # pocket for the bump of the cover tab
+        cuts.append(prism(pocket_pts(XI, 1, TAB_Z, "hi"), TAB_BUMP[0] - 0.3, TAB_BUMP[1] + 0.3, "x"))
+    if SLIDER:                                              # SD card. The wall closes above it and carries the slider. Put the card in after the stack
+        cuts.append(Part.Face(Part.makePolygon([V(x, -HY - 1, z) for x, z in SD_PTS + SD_PTS[:1]])).extrude(V(0, HY - YI + 2, 0)))
+    else:
+        cuts.append(box(31.0, 46.0, -HY - 1, -YI + 1, -1, ZS + 1))                    # SD card. Open to the top, so the card can stay in
+    for x in VENT_X:
+        for y0, y1 in VENT_Y:
+            v = rbox(x, x + 3.0, y0, y1, -1, FLOOR + 0.5, 1.2)
+            for hx, hy in PI_HOLES:                         # the vents stay clear of the bosses
+                v = v.cut(cylz(hx, hy, -2, FLOOR + 1, 4.5))
+            if v.Volume > 1: cuts.append(v)
+    for x, y in PI_HOLES:                                   # floor screws M2.5 x 6, socket head: the 2.5 mm head sits 0.1 inside the floor, in a 4.8 mm pocket
+        cuts.append(cylz(x, y, -1, Z_PI + 1, R_CLR))
+        cuts.append(cylz(x, y, -1, SCREW_HEAD_Z, CAP_R + 0.15))
+        cuts.append(cone_at(x, y, 0, CAP_R + 0.15, 0.2, V(0, 0, -1)))
+    for x, y in ((HOLE_A, HOLE_B) if ACRYLIC else (HOLE_A, HOLE_C) + ((HOLE_B,) if CORNER else ())):   # the lid screws end here
+        cuts.append(cylz(x, y, ZSB - 9.0, ZSB + 1, R_TAP))
+        if INSERT: cuts.append(cylz(x, y, ZSB - 5.0, ZSB + 1, 1.6))
+    if FEET:
+        for x, y in FOOT:
+            cuts.append(cylz(x, y, -1, 0.4, 4.2))
+    return cut_all(t, cuts, n_shared).removeSplitter()
+
+
+# ---------------------------------------------------------------- cover
+def display_springs(preload):
+    """Four leaf springs under the lid that press on the display board, beside the glass. Each is a beam 0.6 thick
+    and 14 long between two posts, with a foot in its middle. The foot stands DISP_PRELOAD inside the board, so the
+    board bends the beam by that much. Printed lid down, each beam is a bridge between its two posts.
+    Without preload the feet are left out: the fit checks use that."""
+    gx0, gx1, gy0, gy1 = DISP_GLASS
+    xa, xb = DISP_X0 + 0.3, gx0 - 0.6                       # the strip of board left of the glass
+    ya, yb = gy1 + 0.8, DISP_Y1 - 0.3                       # the strip behind the glass
+    zb = DISP_Z1 + 0.5                                      # underside of the beams
+    out = []
+    for ax, a0, a1 in (("y", -34.0, -17.0), ("y", -16.0, 1.0), ("x", -50.0, -33.0), ("x", -9.0, 8.0)):
+        def bx_(u0, u1, z0, z1): return box(xa, xb, u0, u1, z0, z1) if ax == "y" else box(u0, u1, ya, yb, z0, z1)
+        out += [bx_(a0, a0 + 1.5, zb, ZLU + 0.1), bx_(a1 - 1.5, a1, zb, ZLU + 0.1), bx_(a0, a1, zb, zb + 0.6)]
+        if preload:
+            m = (a0 + a1) / 2
+            out.append(bx_(m - 0.8, m + 0.8, DISP_Z1 - DISP_PRELOAD, zb + 0.01))
+    return out
+
+
+def build_cover(snaps=True, crush=True):
+    if ACRYLIC:
+        c = outer(ZS, ZLU).cut(rbox(-XI, XI, -YI, YI, ZS - 1, ZLU + 1, RC - WALL))
+    else:
+        c = outer(ZS, H)
+        c = c.makeChamfer(CH_TOP, [e for e in c.Edges if e.BoundBox.ZMin > H - 1e-6])
+        c = c.cut(rbox(-XI, XI, -YI, YI, ZS - 1, ZLU, RC - WALL))
+    c = c.cut(box(XI - 0.1, HX + 1, -RJ, RJ, ZS - 1, ZLIP))                           # right wall starts at ZLIP. The same width as the panel of the tray: no slit
+    c = c.cut(box(XI - 0.1, XI + 1.1, -RJ, RJ, ZLIP - 1, ZLIP + 1.6))                 # rebate for the tongue
+    adds = []
+    # four screw posts clamp the shield: A and C over the tray columns, two over the right Pi standoffs
+    (ax, ay), (cx, cy) = HOLE_A, HOLE_C
+    z0 = ZST + HOLD_GAP
+    (rx, ry), (fx, fy) = PI_HOLES[1], PI_HOLES[3]
+    adds.append(cylz(ax, ay, z0, ZLU + 0.2, 3.8)); adds.append(box(-XI - 0.2, ax, ay - 3.0, ay + 3.0, z0, ZLU + 0.2))
+    adds.append(cylz(cx, cy, z0, ZLU + 0.2, 3.5)); adds.append(box(cx - 2.5, cx + 2.5, cy, YI + 0.2, z0, ZLU + 0.2))
+    adds.append(cylz(rx, ry, z0, ZLU + 0.2, 3.8)); adds.append(box(rx, XI + 0.2, ry - 3.0, ry + 3.0, z0, ZLU + 0.2))
+    adds.append(cylz(fx, fy, z0, ZLU + 0.2, 3.0)); adds.append(box(fx, XI + 0.2, fy - 2.0, fy + 2.0, z0, ZLU + 0.2))
+    # tongue that closes the SD slot of the tray above the card. The opening that stays is the upstream one [U].
+    if not SLIDER: adds.append(box(31.2, 45.8, -HY, -YI, 6.0, ZS + 0.5))
+    if not PIAUDIO:                                         # tongue that closes the slot above the barrel of the Pi's audio jack
+        y, z, r = AUDIO
+        adds.append(box(XI, HX, y - AUDIO_R0 + 0.1, y + AUDIO_R0 - 0.1, z + 2.4, ZLIP + 0.5).cut(cylx(y, z, XI - 1, HX + 1, AUDIO_R0)))   # its underside follows the round opening
+    if RIBS and not ACRYLIC:                                # ribs under the lid, 3 mm high, over the free part of the shield. They tie the lid to three walls and a post
+        zr = ZLU - 3.0
+        adds.append(box(-XI - 0.1, 18.8, 25.2, 26.8, zr, ZLU + 0.1))                  # along X, behind the encoder and the key on the left
+        adds.append(box(17.2, 18.8, -20.0, YI + 0.1, zr, ZLU + 0.1))                  # along Y, beside the display
+        adds.append(box(18.8, PI_HOLES[1][0], 17.2, 18.8, zr, ZLU + 0.1))             # along X, to the post on the right
+        adds.append(box(-10.8, -9.2, 5.8, 25.2, zr, ZLU + 0.1))                       # along Y, down to the display
+    # tab behind the right wall, between the wall and the USB sockets. Its bump is the snap of the right side.
+    adds.append(box(XL - 1.0, XL, TAB_Y[0], TAB_Y[1], ZLIP - 2.9, ZLU + 0.2))
+    adds.append(box(XL - 0.1, XI + 0.2, TAB_Y[0], TAB_Y[1], ZLIP + 1.8, ZLU + 0.2))
+    if snaps:
+        adds.append(prism(bump_pts(XL, 1, LIP_GAP + SNAP, TAB_Z), TAB_BUMP[0], TAB_BUMP[1], "x"))
+    if DISPLAY and not ACRYLIC: adds += display_springs(crush)
+    if CORNER and not ACRYLIC:                              # a web from the corner post to the left and front walls. It stays 0.5 from the glass
+        adds.append(box(-XI - 0.2, DISP_GLASS[0] - 0.5, -YI - 0.2, HOLE_B[1] + 3.5, DISP_Z1 + 0.1, ZLU + 0.2))
+    if ACRYLIC: adds = [a.common(box(-99, 99, -99, 99, 0, ZLU)) for a in adds]
+    if NUTS:                                                # the back wall is 3.8 thick around the jacks, as in the tray, so the nuts clamp on solid wall
+        adds.append(box(-60.6, JACK_X[3] + JACK_R + 1.8, JACK_Y0 + 1.0 + JACK_PAD, YI + 0.2, ZS, ZLU + (0.0 if ACRYLIC else 0.1)))   # from the column at the back left to the lip beside the last jack
+    c = fuse_all(c, adds)
+
+    cuts = shadow_line() + port_edges(); n_shared = len(cuts)
+    if not ACRYLIC and EDGE > 0:                            # crisp 45 deg edges on every lid opening
+        for x, y in ENCS:
+            cuts.append(cone_at(x, y, H, 4.0, EDGE, V(0, 0, 1)))
+        for x, y in (HOLE_A, HOLE_C, PI_HOLES[1], PI_HOLES[3]) + ((HOLE_B,) if CORNER else ()):       # countersunk screws, flush: the cone is the edge
+            cuts.append(Part.makeCone(R_CLR, CSK_TOP + 0.5, CSK_TOP + 0.5 - R_CLR, V(x, y, H - (CSK_TOP - R_CLR)), V(0, 0, 1)).fuse(cylz(x, y, ZST - 1, H - 1, R_CLR)))
+        if KEYS == "round":
+            for x, y in SW_ROUND:
+                cuts.append(cone_at(x, y, H, 6.5, EDGE, V(0, 0, 1)))
+        else:
+            for i, (x, y) in enumerate(SW):
+                x1 = x + 9.5 - KEY_TRIM.get(i, 0)
+                fl = flare(x - 9.5, x1, y - 9.5, y + 9.5, 1.0, EDGE, "z", H)
+                if i in KEY_TRIM: fl = fl.cut(box(x1, x1 + 2, y - 11, y + 11, H - 2, H + 2))     # no chamfer on the edge beside the screw
+                cuts.append(fl)
+        wx0, wx1, wy0, wy1 = WINDOW
+        cuts.append(flare(wx0, wx1, wy0, wy1, 1.0, EDGE, "z", H))
+    if not ACRYLIC and FRAME_LINE:                          # the lid as a plate in a frame: a V groove 0.8 wide and 0.4 deep,
+        gc, gd = 2.3, 0.4                                   # its axis 2.3 in from the edge. 45 deg sides: printed lid down, it needs no bridge
+        def rr(i, z0, z1, at): return face_at(rbox(-HX + i, HX - i, -HY + i, HY - i, z0, z1, RC - i), "z", at)
+        wc = rr(gc, H - gd - 1, H - gd, H - gd)
+        a_ = Part.makeLoft([wc, rr(gc - gd - 0.01, H + 0.01, H + 1, H + 0.01)], True, True)
+        b_ = Part.makeLoft([wc, rr(gc + gd + 0.01, H + 0.01, H + 1, H + 0.01)], True, True)
+        cuts.append(a_.cut(b_))
+    if ACRYLIC:
+        for x, y in (HOLE_A, PI_HOLES[1], PI_HOLES[3]): cuts.append(cylz(x, y, ZST - 1, H + 1, R_CLR))     # M2.5 x 16. The printed lid has its holes with the cones above
+    if GLASS and not ACRYLIC:                               # pocket for the acrylic window, cut from below: it prints lid down with no bridge
+        wx0, wx1, wy0, wy1 = WINDOW; g = GLASS_LEDGE
+        cuts.append(rbox(wx0 - g, wx1 + g, wy0 - g, wy1 + g, ZLU - 1, H - GLASS_LIP, GLASS_R))
+    if SLIDER:                                              # the slider's track: a recess for the grip, and a slot for the neck in the web that is left
+        du = GRIP_U / 2 + SL_HALF; dn = NECK_U / 2 + SL_HALF + 0.1          # the ends of the recess stop the grip. The neck has 0.1 more
+        zt = SL_Z0 + GRIP_H + SL_C; zn = SL_Z0 + NECK_H + SL_C
+        cuts.append(rbox(S1X - du, S1X + du, -HY - 1, -HY + REC_D, ZS - 3, zt, GRIP_R + SL_C, "y"))
+        cuts.append(box(S1X - dn, S1X + dn, -HY + REC_D - 0.1, -YI + 1, ZS - 1, zn))
+        if EDGE > 0: cuts.append(flare(S1X - du, S1X + du, ZS - 3, zt, GRIP_R + SL_C, EDGE, "y", -HY, -1))
+        def lead(y, s, z, x0, x1):                          # a 0.4 lead-in on an edge of the web, so the cover finds its way between grip and flange
+            return Part.Face(Part.makePolygon([V(x0, y, z - 0.01), V(x0, y + s * 0.4, z - 0.01), V(x0, y, z + 0.4), V(x0, y, z - 0.01)])).extrude(V(x1 - x0, 0, 0))
+        cuts += [lead(-HY + REC_D, 1, zn, S1X - dn, S1X + dn), lead(-YI, -1, zn, S1X - dn, S1X + dn),
+                 lead(-YI, -1, ZS, S1X - FLANGE_U / 2 - 1.5, S1X - dn), lead(-YI, -1, ZS, S1X + dn, S1X + FLANGE_U / 2 + 1.5)]
+    if snaps:
+        for side, a0, a1 in BUMPS:
+            fw = {"L": -XI, "F": -YI, "B": YI}[side]; s = 1 if side == "B" else -1
+            cuts.append(prism(pocket_pts(fw, s, BUMP_Z, "lo"), a0 - 0.3, a1 + 0.3, "x" if side == "L" else "y"))
+    for x in JACK_X:
+        cuts.append(cyly(x, JACK_Z, JACK_Y0, HY + 1, JACK_R))
+    for y in MIDI_Y:
+        cuts.append(cylx(y, MIDI_Z, XI - 0.5, HX + 1, MIDI_R))
+    if not ACRYLIC:                                         # the holes of the lid. The acrylic panel has its own
+        for x, y in ENCS:
+            cuts.append(cylz(x, y, ZLU - 1, H + 1, 4.0))
+        if KEYS == "round":
+            for (x, y), (kx, ky) in zip(SW_ROUND, SW):
+                cuts.append(cylz(x, y, ZLU - 1, H + 1, 6.5))
+                cuts.append(box(kx - 8.2, kx + 8.2, ky - 8.2, ky + 8.2, ZLU - 1, ZLU + 1.2))   # a switch on a spacer fits under the lid
+        else:
+            for i, (x, y) in enumerate(SW):                     # from the lid underside: the cut does not notch the screw post beside the third key
+                cuts.append(rbox(x - 9.5, x + 9.5 - KEY_TRIM.get(i, 0), y - 9.5, y + 9.5, ZLU, H + 1, 1.0))
+        wx0, wx1, wy0, wy1 = WINDOW
+        cuts.append(rbox(wx0, wx1, wy0, wy1, ZLU - 1, H + 1, 1.0))
+    cuts.append(box(-HX - 1, -HX + 1.2, -7.0, 7.0, ZS - 0.1, ZS + 2.0))               # slot for a small coin or a pick, left
+    cuts.append(box(-27.0, -13.0, -HY - 1, -HY + 1.2, ZS - 0.1, ZS + 2.0))            # and front
+    return cut_all(c, cuts, n_shared).removeSplitter()
+
+
+# ---------------------------------------------------------------- travel lid
+def build_travel(grip_fit=True):
+    """A cap over the knobs and keys. It grips the top 7 mm of the case with four ribs on each long side, and ends 1 mm above the jack nuts."""
+    g, w, grip = 0.3, 1.6, 7.0
+    z0, z1 = TOP - grip, TOP + KNOB_H
+    t = rbox(-HX - g - w, HX + g + w, -HY - g - w, HY + g + w, z0, z1 + w, RC + g + w)
+    t = t.makeChamfer(0.8, [e for e in t.Edges if e.BoundBox.ZMin > z1 + w - 1e-6])
+    t = t.cut(rbox(-HX - g, HX + g, -HY - g, HY + g, z0 - 1, z1, RC + g))
+    e = TL_GRIP if grip_fit else 0.0                        # the ribs press into the walls. For the fit checks they only touch
+    for x in (-50.0, -17.0, 17.0, 50.0):
+        t = t.fuse(box(x - 1.5, x + 1.5, HY - e, HY + g + 0.2, z0, TOP)).fuse(box(x - 1.5, x + 1.5, -HY - g - 0.2, -HY + e, z0, TOP))
+    for sx in (-1, 1):                                      # four corner pads stand on the lid face: the travel lid cannot slide down onto the jack nuts
+        for sy in (-1, 1):
+            t = t.fuse(rbox(sx * (HX + g + 0.2) - 5.2, sx * (HX + g + 0.2) + 5.2, sy * (HY + g + 0.2) - 5.2, sy * (HY + g + 0.2) + 5.2, TOP, z1 + 0.1, 1.0).common(rbox(-HX - g - 0.1, HX + g + 0.1, -HY - g - 0.1, HY + g + 0.1, TOP, z1 + 0.2, RC + g)))
+    if RIBS: return build_travel_ribs(t, z1)
+    return t.removeSplitter()
+
+
+def build_travel_ribs(t, z1):
+    """Ribs under the top of the travel lid, 2.4 high. They pass at least 11 mm from each encoder axis."""
+    g = 0.3
+    for x in (-52.0, -5.0, 45.0):
+        t = t.fuse(box(x - 0.8, x + 0.8, -HY - g - 0.1, HY + g + 0.1, z1 - 2.4, z1 + 0.1))
+    return t.fuse(box(-HX - g - 0.1, HX + g + 0.1, -0.8, 0.8, z1 - 2.4, z1 + 0.1)).removeSplitter()
+
+
+# ---------------------------------------------------------------- slider and window
+def build_slider(pos=1):
+    """The slider for S1, in the case frame. pos is the end of the travel: 1 or -1. It prints on its flat underside."""
+    xc = S1X + pos * S1_TRAVEL / 2
+    yo, yi, z0 = -HY, -YI, SL_Z0
+    yg = yo + REC_D - SL_CY                                  # back of the grip
+    yf0, yf1 = yi + SL_CY, yi + 1.2                          # the flange
+    grip = rbox(xc - GRIP_U / 2, xc + GRIP_U / 2, yo - GRIP_PROUD, yg, z0 - GRIP_R - 1, z0 + GRIP_H, GRIP_R, "y")
+    grip = grip.common(box(xc - 9, xc + 9, yo - 9, yg, z0, z0 + 9))               # flat underside: round corners only at the top
+    try:                                                    # soft edge on the face you touch
+        grip = grip.makeChamfer(0.25, [e for e in grip.Edges if e.BoundBox.YMax < yo - GRIP_PROUD + 1e-6])
+    except Exception as ex:
+        print("grip chamfer failed", ex)
+    # one fin, round at its end, as high as the grip. It goes straight up from the bed
+    fin = box(xc - FIN_W / 2, xc + FIN_W / 2, yo - FIN_PROUD, yo - GRIP_PROUD + 0.3, z0, z0 + GRIP_H)
+    fin = fin.makeFillet(0.6, [e for e in fin.Edges if e.BoundBox.ZLength > GRIP_H - 1e-6 and e.BoundBox.YMax < yo - FIN_PROUD + 1e-6])
+    grip = grip.fuse(fin)
+    neck = box(xc - NECK_U / 2, xc + NECK_U / 2, yg - 0.01, yf0 + 0.01, z0, z0 + NECK_H)
+    flange = box(xc - FLANGE_U / 2, xc + FLANGE_U / 2, yf0, yf1, z0, SL_TOP)
+    flange = flange.makeChamfer(0.3, [e for e in flange.Edges if e.BoundBox.ZMin > SL_TOP - 1e-6 and e.BoundBox.YMax < yf0 + 1e-6])   # lead-in for the cover
+    hw = 0.75 + SLOT_PLAY + 1.2                             # fork: a 1.9 slot for the 1.5 knob, two prongs 1.2 wide
+    ye = S1Y + 0.95
+    arm = box(xc - hw, xc + hw, yf1 - 0.01, ye, z0, SL_TOP)
+    s = grip.fuse([neck, flange, arm]).removeSplitter()
+    hs = 0.75 + SLOT_PLAY
+    s = s.cut(box(xc - hs, xc + hs, S1Y - 1.25, ye + 1, z0 - 1, SL_TOP + 1))
+    for sx in (-1, 1):                                      # 45 deg mouth, so the knob finds the slot
+        s = s.cut(Part.Face(Part.makePolygon([V(xc + sx * (hs - 0.01), ye - 0.5, z0), V(xc + sx * (hs + 0.5), ye + 0.01, z0), V(xc + sx * (hs - 0.01), ye + 0.01, z0), V(xc + sx * (hs - 0.01), ye - 0.5, z0)])).extrude(V(0, 0, 9)))
+    zt = z0 + GRIP_H                                        # 0.3 lead-in on the back top edge of the grip, for the web of the cover
+    s = s.cut(Part.Face(Part.makePolygon([V(xc - 5, yg + 0.01, zt + 0.01), V(xc - 5, yg - 0.3, zt + 0.01), V(xc - 5, yg + 0.01, zt - 0.3), V(xc - 5, yg + 0.01, zt + 0.01)])).extrude(V(10, 0, 0)))
+    return s.removeSplitter()
+
+
+def glass_outline():
+    """Half sizes and corner radius of the acrylic window: the pocket less the gap for the laser."""
+    wx0, wx1, wy0, wy1 = WINDOW
+    return (wx1 - wx0) / 2 + GLASS_LEDGE - GLASS_GAP, (wy1 - wy0) / 2 + GLASS_LEDGE - GLASS_GAP, GLASS_R - GLASS_GAP
+
+
+def build_glass():
+    wx0, wx1, wy0, wy1 = WINDOW
+    a, b, r = glass_outline(); cx, cy = (wx0 + wx1) / 2, (wy0 + wy1) / 2
+    zt = H - GLASS_LIP - 0.05                                # 0.05 of glue
+    return rbox(cx - a, cx + a, cy - b, cy + b, zt - GLASS_T, zt, r)
+
+
+def write_glass(folder):
+    """The outline for the laser, in mm, centred on the origin: DXF (R12, lines and arcs) and SVG."""
+    a, b, r = glass_outline()
+    e = ["0", "SECTION", "2", "HEADER", "9", "$INSUNITS", "70", "4", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]
+    def line(x0, y0, x1, y1): e.extend(["0", "LINE", "8", "cut", "10", "%.4f" % x0, "20", "%.4f" % y0, "11", "%.4f" % x1, "21", "%.4f" % y1])
+    def arc(x, y, a0, a1): e.extend(["0", "ARC", "8", "cut", "10", "%.4f" % x, "20", "%.4f" % y, "40", "%.4f" % r, "50", "%.1f" % a0, "51", "%.1f" % a1])
+    line(-a + r, -b, a - r, -b); line(a, -b + r, a, b - r); line(a - r, b, -a + r, b); line(-a, b - r, -a, -b + r)
+    arc(a - r, -b + r, 270, 360); arc(a - r, b - r, 0, 90); arc(-a + r, b - r, 90, 180); arc(-a + r, -b + r, 180, 270)
+    e.extend(["0", "ENDSEC", "0", "EOF"])
+    open(os.path.join(folder, "display-window_acrylic-%gmm.dxf" % GLASS_T), "w").write("\n".join(e) + "\n")
+    w, h = 2 * a, 2 * b
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%.2fmm" height="%.2fmm" viewBox="%.3f %.3f %.3f %.3f">\n'
+           '<rect x="%.3f" y="%.3f" width="%.3f" height="%.3f" rx="%.3f" fill="none" stroke="#ff0000" stroke-width="0.01"/>\n</svg>\n'
+           % (w + 2, h + 2, -a - 1, -b - 1, w + 2, h + 2, -a, -b, w, h, r))
+    open(os.path.join(folder, "display-window_acrylic-%gmm.svg" % GLASS_T), "w").write(svg)
+    return [round(w, 2), round(h, 2), round(r, 2)]
+
+
+# ---------------------------------------------------------------- the board stack, for the checks and the pictures
+def place(shape, x, y, z):
+    """Jack models: nose axis along model Z or X, pins along model -Y. Put the pins up and the nose out."""
+    m = App.Matrix(1, 0, 0, x, 0, 0, 1, y, 0, -1, 0, z, 0, 0, 0, 1)
+    s = shape.copy(); s.transformShape(m); return s
+
+
+def shield_pcb():
+    k = lambda x, y: V(bx(x), by(y), ZSB)
+    def arc(a, c, b):
+        a, c, b = V(a[0], a[1], 0), V(c[0], c[1], 0), V(b[0], b[1], 0)
+        o = a + b - c; r = (a - o).Length; d = c - o; d.normalize(); m = o + d * r
+        return Part.Arc(k(a.x, a.y), k(m.x, m.y), k(b.x, b.y)).toShape()
+    def line(a, b): return Part.makeLine(k(*a), k(*b))
+    P = [(2.502, 0.015), (75.148, 0.006), (77.654, 2.525), (77.668, 19.077), (78.177, 19.585), (129.799, 19.557),
+         (132.486, 22.251), (132.467, 82.26), (129.967, 84.76), (2.5, 84.76), (0.0, 82.257), (0.001, 2.518)]
+    C = [None, (77.654, 0.006), None, (77.668, 19.585), None, (132.486, 19.557), None, (132.467, 84.76), None, (0.0, 84.76), None, (0.001, 0.015)]
+    es = []
+    for i in range(12):
+        a, b = P[i], P[(i + 1) % 12]
+        es.append(line(a, b) if C[i] is None else arc(a, C[i], b))
+    s = Part.Face(Part.Wire(es)).extrude(V(0, 0, SH_T))
+    holes = [(HOLE_A, 1.6), (HOLE_B, 1.6), (HOLE_D, 1.6), (HOLE_C, 1.5)] + [(h, 1.5) for h in PI_HOLES]
+    for (x, y), r in holes:
+        s = s.cut(cylz(x, y, ZSB - 1, ZST + 1, r))
+    return s.cut(rbox(bx(28.567), bx(54.775), by(69.47), by(65.411), ZSB - 1, ZST + 1, 1.0))
+
+
+def build_stack(real=True):
+    """real: the makers' jack models, for the pictures. Not real: plain solids with the same outer sizes, for the checks."""
+    S = []; add = lambda n, s, c: S.append((n, s, c))
+    GRN, BLK, MET, GLD, BLU = (0.10, 0.45, 0.22), (0.16, 0.16, 0.18), (0.72, 0.72, 0.70), (0.80, 0.65, 0.25), (0.25, 0.40, 0.75)
+    zt = Z_PI + PI_T
+    add("pi_pcb", rbox(PI_X0, PI_X1, PI_Y0, PI_Y1, Z_PI, zt, 3.0), GRN)
+    add("pi_usbc", box(59.2, 67.6, -32.3 - 4.5, -32.3 + 4.5, zt, zt + 3.3), MET)                 # [D] 8.94 x 3.26, about 1.0 past the edge [N]
+    add("pi_hdmi0", box(59.0, 67.6, -17.5 - 3.3, -17.5 + 3.3, zt, zt + 3.1), MET)
+    add("pi_hdmi1", box(59.0, 67.6, -4.0 - 3.3, -4.0 + 3.3, zt, zt + 3.1), MET)
+    add("pi_audio", box(54.5, 66.5, 7.35, 13.65, zt, zt + 6.0).fuse(cylx(10.5, zt + 3.0, 60.0, 68.5, 3.0)), BLK)   # [N] 2.0 past the edge
+    add("pi_csi", box(43.85, 66.15, 1.9, 5.15, zt, zt + 5.5), BLK)
+    add("pi_dsi", box(27.35, 49.65, -41.65, -38.4, zt, zt + 5.5), BLK)
+    add("pi_eth", box(12.65, 28.85, 22.14, 43.5, zt, zt + 13.5), MET)                            # [N]
+    add("pi_usb1", box(32.0, 47.0, 26.1, 44.3, zt, zt + 16.0), MET)
+    add("pi_usb2", box(50.0, 65.0, 26.1, 44.3, zt, zt + 16.0), MET)
+    add("pi_pins_under", box(12.65, 65.0, 22.14, 41.4, 2.45, Z_PI), MET)
+    add("pi_sd", box(32.5, 44.45, -46.0, -30.85, 2.9, Z_PI), BLK)                                # the card ends about flush with the wall
+    add("header", box(11.4, 16.6, -34.3, 16.6, zt, ZSB), BLK)
+    for i, (x, y) in enumerate(PI_HOLES):
+        add("standoff%d" % i, cylz(x, y, zt, ZSB, 2.9), GLD)
+    for i, (x, y) in enumerate(PI_HOLES):
+        add("screw_under%d" % i, cylz(x, y, SCREW_HEAD_Z - 2.5, SCREW_HEAD_Z, 2.25), MET)        # the four floor screws, socket heads
+    add("screw_top0", cylz(PI_HOLES[0][0], PI_HOLES[0][1], ZST, ZST + 2.0, 2.6), MET)
+    add("shield_pcb", shield_pcb(), BLK)
+    if real:
+        jack = Part.read(os.path.join(REF, "nrj6hf.stp"))
+        midi = Part.read(os.path.join(REF, "PJ-320B.step"))
+    for i, x in enumerate(JACK_X):
+        if real: add("jack%d" % i, place(jack, x, JACK_Y0, JACK_Z), BLK)
+        else:    # [N] body 15.75 x 12.7 x 25.3, nose 7.9 long. The nose is drawn at the crest of its thread, 10.9 across, and 8.9 at the tip.
+            add("jack%d" % i, box(x - 6.43, x + 9.32, JACK_Y0 - 24.3, JACK_Y0 + 1.0, ZSB - 12.7, ZSB).fuse(cyly(x, JACK_Z, JACK_Y0 + 0.9, JACK_Y0 + 8.2, NOSE_R)).fuse(cyly(x, JACK_Z, JACK_Y0 + 8.1, JACK_Y0 + 8.9, 4.45)), BLK)
+    for i, y in enumerate(MIDI_Y):
+        if real: add("midi%d" % i, place(midi, 61.23, y, ZSB), BLK)
+        else:    # [N] body 11.3 x 6 x 5, nose 2.7 long and 5.0 across
+            add("midi%d" % i, box(55.03, 66.33, y - 3.0, y + 3.0, ZSB - 5.0, ZSB).fuse(cylx(y, MIDI_Z, 66.2, 69.03, 2.5)), BLK)
+    add("fpc", box(-38.46, -11.46, -39.86, -32.46, ZSB - 3.1, ZSB), BLK)
+    add("s1", box(S1X - 3.6, S1X + 3.6, S1Y - 1.75, S1Y + 1.75, ZSB - 1.5, ZSB), BLK)       # [D] EG1390B
+    add("s1_knob", box(S1X + S1_TRAVEL / 2 - 0.75, S1X + S1_TRAVEL / 2 + 0.75, S1Y - 0.5, S1Y + 0.5, ZSB - 3.5, ZSB - 1.5), (0.9, 0.9, 0.86))
+    for i, (x0, x1, y0, y1) in enumerate([(-43.32, -29.32, 6.88, 21.18), (25.72, 40.04, -22.18, -8.16), (49.83, 64.16, -22.18, -8.16)]):
+        add("enc%d" % i, box(x0, x1, y0, y1, ZST, ZST + 6.5).fuse(cylz(ENCS[i][0], ENCS[i][1], ZST + 6.4, ZST + 21.6, 3.0)), MET)
+    for i, (x, y) in enumerate(SW):
+        z = ZST + SPACER
+        add("sw%d" % i, box(x - 7.5, x + 7.5, y - 7.5, y + 7.5, z, z + 5.0), BLK)
+        if KEYS == "round":
+            xr, yr = SW_ROUND[i]
+            add("cap%d" % i, cylz(xr, yr, z + 5.0, z + 11.0, 6.0), (0.9, 0.9, 0.86))
+        else:
+            add("cap%d" % i, rbox(x - 8.75, x + 8.75, y - 8.25, y + 8.25, z + 5.6, z + 9.3, 2.0), (0.9, 0.9, 0.86))   # [E] MBK style cap
+    if ACRYLIC:
+        pn = rbox(-HX, HX, -HY, HY, ZLU, TOP, 5.0)
+        for x, y in ENCS: pn = pn.cut(cylz(x, y, ZLU - 1, TOP + 1, 4.0))
+        for x, y in SW: pn = pn.cut(rbox(x - 9.5, x + 9.5, y - 9.5, y + 9.5, ZLU - 1, TOP + 1, 0.5))
+        for x, y in (HOLE_A, HOLE_B, PI_HOLES[1], PI_HOLES[3]): pn = pn.cut(cylz(x, y, ZLU - 1, TOP + 1, 1.5))
+        add("acrylic_panel", pn, (0.75, 0.85, 0.9))
+    oled = Part.read(os.path.join(REF, "oled_placeholder.brep"))
+    oled.translate(V(DISP_DX, DISP_DY, 0))
+    add("oled", oled, BLU)
+    if CORNER and not ACRYLIC: add("screw_corner", cylz(HOLE_B[0], HOLE_B[1], H - (CSK_TOP - CSK_R) - LID_SCREW, ZLU - 0.01, 1.25), MET)
+    add("screw_top2", cylz(PI_HOLES[2][0], PI_HOLES[2][1], ZST, ZST + 2.0, 2.6), MET)             # under the display board, in the 3 mm gap
+    if NUTS:
+        rc = NUT_AF / math.sqrt(3)
+        for i, x in enumerate(JACK_X):                      # the nuts, flats upright, on the seat
+            hx = Part.Face(Part.makePolygon([V(x + rc * math.sin(math.radians(60 * k)), HY - NUT_SEAT, JACK_Z + rc * math.cos(math.radians(60 * k))) for k in range(7)])).extrude(V(0, NUT_T, 0))
+            add("nut%d" % i, hx.cut(cyly(x, JACK_Z, HY - 2, HY + 9, NOSE_R)), BLK)
+    return S
+
+
+def build_rest():
+    """The display rest: a printed frame between the shield and the display board. Two tray pins hold it
+    from below, and its two pegs go into the holes of the display. It prints flat, pegs up."""
+    z0, z1 = ZST, DISP_Z0
+    r = box(DISP_X0, DISP_X0 + 4.2, DISP_Y0, DISP_Y1, z0, z1)                     # left bar
+    r = r.fuse(box(DISP_X0, 10.5, DISP_Y1 - 3.6, DISP_Y1, z0, z1))                # back bar. It ends before the solder joints of the Pi header
+    r = r.fuse(box(DISP_X0, 10.5, DISP_Y0, DISP_Y0 + 3.6, z0, z1)).removeSplitter()   # front bar
+    try:
+        r = r.makeFillet(1.0, [e for e in r.Edges if e.BoundBox.ZLength > z1 - z0 - 1e-6])
+    except Exception as ex:
+        print("rest fillet failed", ex)
+    for i, (x, y) in enumerate(DISP_HOLES[:2]):
+        if (ACRYLIC or CORNER) and i == 0:                  # the corner screw passes here
+            r = r.cut(cylz(x, y, z0 - 1, z1 + 1, 1.5)); continue
+        r = r.fuse(cylz(x, y, z1 - 0.1, z1 + 0.5, 1.15)).fuse(Part.makeCone(1.15, 0.85, 0.3, V(x, y, z1 + 0.5), V(0, 0, 1)))   # peg 2.3 in the 2.5 hole
+    for i, (x, y) in enumerate((HOLE_B, HOLE_D)):
+        if (ACRYLIC or CORNER) and i == 0: continue
+        r = r.cut(cylz(x, y, z0 - 1, PIN_TOP + 0.2, 1.4 + 0.1))                   # blind hole for the tray pin
+    return r.removeSplitter()
+
+
+# ---------------------------------------------------------------- build, check, export
+OUTDIR = os.path.join(HERE, OUT)
+os.makedirs(OUTDIR, exist_ok=True)
+tray, cover, travel = build_tray(), build_cover(), build_travel()
+travel_fit = build_travel(False)          # its grip ribs only touch the case: the fit checks use this one
+cover_fit = build_cover(True, False)      # without the crush ridges: the fit checks use this one
+rest = build_rest() if DISPLAY else None
+slider = build_slider(1) if SLIDER else None
+glass = build_glass() if GLASS and not ACRYLIC else None
+stack = build_stack(False)        # plain solids: every check below uses these
+stack_view = build_stack(True)    # with the makers' jack models: the pictures and the FreeCAD file use these
+rep = {"keys": KEYS, "lid": LIDKIND, "outer": [2 * HX, 2 * HY, TOP],
+       "levels": {"floor_top": FLOOR, "pi_underside": Z_PI, "split": ZS, "lip_top_and_right_split": ZLIP,
+                  "shield_underside": round(ZSB, 2), "shield_top": round(ZST, 2), "lid_underside": round(ZLU, 2), "top": H},
+       "tray": {"valid": tray.isValid(), "solids": len(tray.Solids), "volume_cm3": round(tray.Volume / 1000, 2), "height": round(tray.BoundBox.ZMax, 2)},
+       "cover": {"valid": cover.isValid(), "solids": len(cover.Solids), "volume_cm3": round(cover.Volume / 1000, 2), "height": round(cover.BoundBox.ZLength, 2)},
+       "travel_lid": {"valid": travel.isValid(), "solids": len(travel.Solids), "volume_cm3": round(travel.Volume / 1000, 2)}}
+if slider:
+    bb = slider.BoundBox
+    rep["slider"] = {"valid": slider.isValid(), "solids": len(slider.Solids), "volume_cm3": round(slider.Volume / 1000, 3),
+                     "size": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)], "travel": S1_TRAVEL,
+                     "gap_each_side": {"along_the_track": SL_C, "above_and_below": SL_C, "web_to_grip_and_flange": SL_CY}}
+if glass:
+    rep["acrylic_window"] = {"thickness": GLASS_T, "pocket": [round(WINDOW[1] - WINDOW[0] + 2 * GLASS_LEDGE, 2), round(WINDOW[3] - WINDOW[2] + 2 * GLASS_LEDGE, 2), GLASS_R],
+                             "glue_ledge": GLASS_LEDGE, "lip": GLASS_LIP, "gap_each_side": GLASS_GAP, "below_lid_face": round(GLASS_LIP + 0.05, 2)}
+if rest:
+    bb = rest.BoundBox
+    rep["display_rest"] = {"valid": rest.isValid(), "solids": len(rest.Solids), "volume_cm3": round(rest.Volume / 1000, 2), "size": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)], "thickness": DISP_GAP}
+rep["cuts_that_removed_nothing"] = NOOPS
+n_lid = 5 if CORNER and not ACRYLIC else 4
+rep["screws"] = ([{"place": "lid", "count": n_lid, "screw": "M2.5 x 16", "head": "pan or socket head, on the acrylic panel" if ACRYLIC else "countersunk 90 deg (ISO 14581 or ISO 7046), 0.1 below the lid face",
+                   "hole": 2 * R_CLR, "thread": "%d cut their thread in 2.2 mm holes in the tray columns, 2 go into the Pi standoffs" % (n_lid - 2),
+                   "tip_z": round((TOP if ACRYLIC else H - (CSK_TOP - CSK_R)) - LID_SCREW, 2)},
+                  {"place": "floor", "count": 4, "screw": "M2.5 x 6", "head": "socket head cap, 4.5 x 2.5, 0.1 inside the floor", "hole": 2 * R_CLR,
+                   "pocket": [2 * (CAP_R + 0.15), SCREW_HEAD_Z], "thread": "Pi standoffs, %.1f mm deep" % (SCREW_HEAD_Z + FLOOR_SCREW - Z_PI - PI_T), "tip_z": SCREW_HEAD_Z + FLOOR_SCREW},
+                  {"place": "shield, beside the 40 pin header", "count": 2, "screw": "M2.5 x 6", "head": "pan or socket head, under the lid", "thread": "Pi standoffs"}])
+
+
+def hit(a, b, dz=0.0):
+    if dz:
+        b = b.copy(); b.translate(V(0, 0, dz))
+    try:
+        return round(a.common(b).Volume, 3)
+    except Exception as ex:
+        return "error %s" % ex
+
+
+def hits(shell, dz=0.0, skip=()):
+    """Volume shared by a case part and each part of the stack. Only parts that touch are listed."""
+    o = {}
+    for n, s, c in stack:
+        if n in skip: continue
+        b = s
+        if dz:
+            b = s.copy(); b.translate(V(0, 0, dz))
+        if not shell.BoundBox.intersect(b.BoundBox): continue
+        v = hit(shell, b)
+        if v: o[n] = v
+    return o
+
+
+def gap_to(a, names):
+    return round(min(a.distToShape(s)[0] for n, s, c in stack if n in names), 3)
+
+
+LATER = tuple("screw_under%d" % i for i in range(4)) + tuple("nut%d" % i for i in range(4)) + ("screw_corner",)   # these go on after the stack is in and the cover is on
+
+
+if CHECK:
+    chk = {}
+    chk["tray_cover_overlap_mm3"] = hit(tray, cover)
+    chk["travel_lid_overlap_mm3"] = round(hit(travel_fit, tray) + hit(travel_fit, cover) + sum(hit(travel_fit, s) for n, s, c in stack if travel_fit.BoundBox.intersect(s.BoundBox))
+                                          + (hit(travel_fit, slider) if slider else 0) + (hit(travel_fit, glass) if glass else 0), 3)
+    top = [s for n, s, c in stack if n == "acrylic_panel"] or [cover]
+    chk["travel_lid"] = {"pushed_down_0.3_hits_the_lid_face_mm3": hit(top[0], travel_fit, -0.3), "grip_ribs_in_the_case_walls_mm3": hit(travel, cover), "rib_press": TL_GRIP}
+    chk["stack_in_tray_mm3"] = hits(tray, 0.0, ("screw_corner",))      # the corner screw cuts its thread in the tray
+    chk["stack_in_cover_mm3"] = hits(cover_fit)
+    # the way in: the stack comes straight down into the tray, then the cover comes straight down over both.
+    tray0, cover0 = build_tray(False), build_cover(False, False)
+    steps = [0.3, 0.6, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 17.0]
+    way = {}
+    for dz in steps:
+        h = hits(tray0, dz, LATER + (("pi_sd",) if SLIDER else ()))   # the floor screws go in after the stack, and with the slider the card too
+        if h: way[dz] = h
+    chk["stack_dropping_into_tray_mm3"] = way
+    way = {}
+    for dz in steps:
+        cc = cover0.copy(); cc.translate(V(0, 0, dz))
+        h = {}
+        v = hit(cc, tray0)
+        if v: h["tray"] = v
+        for n, s, c in stack:
+            if n != "acrylic_panel" and n not in LATER and cc.BoundBox.intersect(s.BoundBox):
+                v = hit(cc, s)
+                if v: h[n] = v
+        for q in ([build_slider(1), build_slider(-1)] if slider else []):     # the slider is on the knob before the cover comes
+            v = hit(cc, q)
+            if v: h["slider"] = v
+        if rest:
+            v = hit(cc, rest)
+            if v: h["display_rest"] = v
+        if h: way[dz] = h
+    chk["cover_coming_down_mm3"] = way
+    if slider:
+        sl = {}
+        for pos in (1, -1):
+            q = build_slider(pos)
+            kn = box(S1X + pos * S1_TRAVEL / 2 - 0.75, S1X + pos * S1_TRAVEL / 2 + 0.75, S1Y - 0.5, S1Y + 0.5, ZSB - 3.5, ZSB - 1.5)
+            o = {"tray": hit(q, tray), "cover": hit(q, cover), "knob": hit(q, kn)}
+            o.update(hits(q, 0.0, ("s1_knob",)))
+            sl["closed_at_%+d_mm3" % pos] = {k: v for k, v in o.items() if v}
+            way = {}                                        # the way in: from the front, over the rim of the tray, with the stack in and the cover off
+            for d in (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0):
+                qq = q.copy(); qq.translate(V(0, -d, 0))
+                o = {"tray": hit(qq, tray0), "knob": hit(qq, kn)}; o.update(hits(qq, 0.0, ("s1_knob",)))
+                o = {k: v for k, v in o.items() if v}
+                if o: way[d] = o
+            sl["sliding_in_from_the_front_at_%+d_mm3" % pos] = way
+        q = build_slider(1)
+        def moved(dx, dy, dz):
+            qq = q.copy(); qq.translate(V(dx, dy, dz)); return round(hit(qq, tray) + hit(qq, cover), 3)
+        # proofs that the track holds: each of these moves must bite
+        sl["held_mm3"] = {"pulled_out_0.4": moved(0, -0.4, 0), "pushed_in_0.4": moved(0, 0.4, 0), "lifted_0.4": moved(0, 0, 0.4),
+                          "pressed_down_0.4": moved(0, 0, -0.4), "past_the_end_0.4": moved(0.4, 0, 0)}
+        kn = [s for n, s, c in stack if n == "s1_knob"][0]
+        sl["gaps_mm"] = {"to_cover": round(q.distToShape(cover)[0], 3), "to_tray": round(q.distToShape(tray)[0], 3),
+                         "to_stack": gap_to(q, [n for n, s, c in stack if n != "s1_knob"]), "knob_in_slot_each_side": round(q.distToShape(kn)[0], 3)}
+        chk["slider"] = sl
+    if glass:
+        chk["acrylic_window_overlap_mm3"] = round(hit(glass, cover) + sum(hit(glass, s) for n, s, c in stack if glass.BoundBox.intersect(s.BoundBox)), 3)
+        chk["acrylic_window_gaps_mm"] = {"to_pocket_wall": GLASS_GAP, "to_display": gap_to(glass, ["oled"]), "to_cover": round(glass.distToShape(cover)[0], 3)}
+    # the gaps that make the fit
+    def gap(a, names):
+        d = 1e9
+        for n, s, c in stack:
+            if n in names: d = min(d, a.distToShape(s)[0])
+        return round(d, 3)
+    def slab(s, z0, z1, x0=-99, x1=99, y0=-99, y1=99): return s.common(box(x0, x1, y0, y1, z0, z1))
+    def dist(a, b): return round(a.distToShape(b)[0], 3)
+    part = {n: s for n, s, c in stack}
+    sh_, oled = part["shield_pcb"], part["oled"]
+    # every gap below is measured between shapes. Sideways gaps are measured in a slab, so a face that rests on another does not hide them
+    g = {}
+    noses = Part.makeCompound([cyly(x, JACK_Z, JACK_Y0 + 1.6, JACK_Y0 + 8.2, NOSE_R) for x in JACK_X])
+    g["jack_thread_to_hole_radial"] = min(dist(noses, tray), dist(noses, cover_fit))
+    g["jack_body_to_back_wall"] = gap(tray, ["jack0", "jack1", "jack2", "jack3"])
+    g["midi_jack_to_tray"] = gap(tray, ["midi0", "midi1"])
+    g["midi_jack_to_cover"] = gap(cover_fit, ["midi0", "midi1"])
+    g["pi_board_on_the_bosses"] = gap(tray0.cut(box(55, 68, -45, 25, 0, Z_PI + 0.01)), ["pi_pcb"])
+    g["pi_board_to_tray_sideways"] = dist(slab(tray, Z_PI + 0.1, Z_PI + PI_T - 0.1), part["pi_pcb"])
+    g["pi_usb_c_to_tray"] = gap(tray, ["pi_usbc"])
+    g["pi_usb_eth_to_tray"] = gap(tray, ["pi_eth", "pi_usb1", "pi_usb2"])
+    g["pi_usb_eth_to_cover"] = gap(cover_fit, ["pi_eth", "pi_usb1", "pi_usb2"])
+    cs = slab(cover_fit, ZSB + 0.2, ZST - 0.2)
+    g["shield_edge_to_cover_wall"] = {"left": dist(sh_, cs.common(box(-99, -60, -35, 35, 0, 99))), "right": dist(sh_, cs.common(box(60, 99, -35, 35, 0, 99))), "front": dist(sh_, cs.common(box(-55, 55, -99, -40, 0, 99)))}
+    g["cover_posts_to_shield"] = dist(slab(cover_fit, ZST - 1, ZLU - 0.1, -99, 99, 10, 99), sh_)
+    g["display_glass_to_lid"] = dist(slab(oled, DISP_Z1 + 0.05, 99), slab(cover_fit, ZLU - 0.05, 99))
+    g["encoder_body_to_lid"] = dist(Part.makeCompound([slab(part["enc%d" % i], 0, ZST + 6.5) for i in range(3)]), cover_fit)
+    g["pin_to_shield_hole_radial"] = dist(slab(tray, ZSB + 0.1, ZST - 0.1, HOLE_D[0] - 3, HOLE_D[0] + 3, HOLE_D[1] - 3, HOLE_D[1] + 3), sh_)
+    if glass: g["window_to_pocket_wall"] = dist(slab(glass, H - GLASS_LIP - 0.8, H - GLASS_LIP - 0.2), slab(cover, H - GLASS_LIP - 0.8, H - GLASS_LIP - 0.2))
+    chk["gaps_mm"] = g
+    # two proofs that the checks above can see a fault: the snaps must bite, and the cover must hold the board down
+    chk["snaps_bite_when_cover_lifts_0.5_mm3"] = hit(tray, cover, 0.5)
+    chk["cover_stops_board_lifting_0.3_mm3"] = hits(cover_fit, 0.3, ("acrylic_panel",) + LATER)
+    if rest:
+        oled = [s for n, s, c in stack if n == "oled"][0]
+        d = {"rest_overlap_mm3": round(hit(rest, tray) + hit(rest, cover_fit) + sum(hit(rest, s) for n, s, c in stack if rest.BoundBox.intersect(s.BoundBox)), 3),
+             "rest_to_display_board": dist(rest, oled) if (ACRYLIC or CORNER) else 0.0,
+             "peg_in_display_hole_radial": dist(slab(rest, DISP_Z0 + 0.1, DISP_Z0 + 0.45), oled), "tray_pin_in_rest_radial": dist(slab(tray, ZST + 0.1, ZST + 0.8), rest)}
+        if not ACRYLIC:
+            d["cover_to_display_glass_sideways"] = dist(slab(cover_fit, 0, ZLU - 0.05), slab(oled, DISP_Z1 + 0.05, 99))
+            d["cover_to_display_board_without_spring_feet"] = dist(slab(cover_fit, 0, ZLU - 0.05), slab(oled, 0, DISP_Z1 + 0.01))
+            d["spring_feet_in_board_mm3"] = hit(cover, oled)                   # must be more than 0: the board bends the springs
+            d["spring_preload"] = DISP_PRELOAD
+            d["display_lifted_0.3_hits_cover_mm3"] = hit(cover_fit, oled, 0.3)
+        chk["display"] = d
+    if NUTS:
+        nuts = [s for n, s, c in stack if n.startswith("nut")]
+        chk["nuts"] = {"overlap_with_case_mm3": round(sum(hit(q, tray) + hit(q, cover) for q in nuts), 3), "seat_depth": NUT_SEAT,
+                       "wall_under_the_nut": round(HY - NUT_SEAT - (JACK_Y0 + 1.0 + JACK_PAD), 2),
+                       "nose_past_the_seat": round(JACK_Y0 + 8.9 - (HY - NUT_SEAT), 2), "nut_thickness": NUT_T,
+                       "between_two_nuts_flat_to_flat": round(min(JACK_X[i + 1] - JACK_X[i] for i in range(3)) - NUT_AF, 2),
+                       "nut_to_travel_lid": round(min(q.distToShape(travel)[0] for q in nuts), 2),
+                       "ring_under_the_nut": round(NUT_AF / 2 - JACK_R, 2), "thread_in_the_nut": round(min(NUT_T, JACK_Y0 + 8.2 - (HY - NUT_SEAT)), 2)}
+    # the outer skin: a shell from 0.5 to 0.9 under the outer faces. What tray, cover and window leave open in it must be a named opening
+    def shell(d): return rbox(-HX + d, HX - d, -HY + d, HY - d, d, TOP - d, RC - d)
+    skin = shell(0.5).cut(shell(0.9))
+    for q in [tray, cover] + ([glass] if glass else []) + [s for n, s, c in stack if n == "acrylic_panel"]:
+        skin = skin.cut(q)
+    wx0, wx1, wy0, wy1 = WINDOW
+    named = [("jack nut seat", (JACK_X[0] - 10, JACK_X[3] + 10, HY - 1.3, HY, -1, JACK_Z + 10)), ("Ethernet and USB", (12, 66, HY - 1.3, HY, 5, ETH_TOP + 0.6)),
+             ("USB-C", (HX - 1.3, HX, -40.5, -25, 3.5, 11.3)), ("Pi audio jack", (HX - 1.3, HX, 6.5, 15.2, 5, ZLIP + 1)),
+             ("SD card", (30.5, 46.5, -HY, -42.5, -1, 6.6)), ("slider track", (S1X - 6, S1X + 6, -HY, -HY + 1.3, ZS - 0.4, SL_Z0 + GRIP_H + 1)),
+             ("coin slot", (-27.5, -12.5, -HY, -HY + 1.4, ZS - 0.3, ZS + 2.2)), ("coin slot", (-HX, -HX + 1.4, -7.5, 7.5, ZS - 0.3, ZS + 2.2)),
+             ("panel corner", (-HX, -HX + 3, -HY, -HY + 3, TOP - 3.1, TOP)), ("panel corner", (HX - 3, HX, -HY, -HY + 3, TOP - 3.1, TOP)),
+             ("panel corner", (-HX, -HX + 3, HY - 3, HY, TOP - 3.1, TOP)), ("panel corner", (HX - 3, HX, HY - 3, HY, TOP - 3.1, TOP)),      # the kit panel has 5 mm corners, the case 3 mm
+             ("display window", (wx0 - GLASS_LEDGE - 0.1, wx1 + GLASS_LEDGE + 0.1, wy0 - GLASS_LEDGE - 0.1, wy1 + GLASS_LEDGE + 0.1, TOP - 1.3, TOP)), ("floor vents", (13, 58, -34, 31, 0, 1.3))]
+    named += [("3.5 mm jack", (HX - 1.3, HX, y - 3.6, y + 3.6, MIDI_Z - 3.6, MIDI_Z + 3.6)) for y in MIDI_Y]
+    named += [("HDMI", (HX - 1.3, HX, y - w / 2 - 0.6, y + w / 2 + 0.6, 3.5, 11.3)) for y, w, z0, z1, hb in HDMIS]
+    named += [("LED", (x - 1.3, x + 1.3, -HY, -HY + 1.3, z - 1.3, z + 1.3)) for x, z, pt in LEDS]
+    named += [("encoder", (x - 4.7, x + 4.7, y - 4.7, y + 4.7, TOP - 1.3, TOP)) for x, y in ENCS]
+    named += [("key", (x - 10.2, x + 10.2, y - 10.2, y + 10.2, TOP - 1.3, TOP)) for x, y in SW]
+    named += [("lid screw", (x - 3.3, x + 3.3, y - 3.3, y + 3.3, TOP - 1.3, TOP)) for x, y in (HOLE_A, HOLE_B, HOLE_C, PI_HOLES[1], PI_HOLES[3])]
+    named += [("floor screw", (x - 3.0, x + 3.0, y - 3.0, y + 3.0, 0, 1.3)) for x, y in PI_HOLES]
+    count, odd = {}, []
+    for q in skin.Solids:
+        if q.Volume < 0.005: continue
+        b = q.BoundBox
+        for nm, (x0, x1, y0, y1, z0, z1) in named:
+            if b.XMin > x0 - 0.05 and b.XMax < x1 + 0.05 and b.YMin > y0 - 0.05 and b.YMax < y1 + 0.05 and b.ZMin > z0 - 0.05 and b.ZMax < z1 + 0.05:
+                count[nm] = count.get(nm, 0) + 1; break
+        else:
+            odd.append({"x": [round(b.XMin, 2), round(b.XMax, 2)], "y": [round(b.YMin, 2), round(b.YMax, 2)], "z": [round(b.ZMin, 2), round(b.ZMax, 2)], "mm3": round(q.Volume, 3)})
+    chk["outer_skin"] = {"named_openings": count, "openings_without_a_name": odd}
+    if REALJACK:                                            # the makers' jack models, thread and all, against the finished parts
+        chk["real_jack_models_in_case_mm3"] = round(sum(hit(tray, s) + hit(cover_fit, s) for n, s, c in stack_view if n.startswith("jack")), 3)
+    rep["checks"] = chk
+
+if CORNER and not ACRYLIC and CHECK:
+    sc = [s for n, s, c in stack if n == "screw_corner"][0]; ol = [s for n, s, c in stack if n == "oled"][0]
+    glassbox = box(DISP_GLASS[0], DISP_GLASS[1], DISP_GLASS[2], DISP_GLASS[3], DISP_Z1, DISP_Z1 + 2.4)
+    rep["corner"] = {"screw_in_tray_mm3": hit(sc, tray), "screw_in_cover_mm3": hit(sc, cover), "screw_in_rest_mm3": hit(sc, rest), "screw_in_oled_mm3": hit(sc, ol),
+                     "screw_to_glass": round(sc.distToShape(glassbox)[0], 3), "thread_in_column": round(ZSB - (H - (CSK_TOP - CSK_R) - LID_SCREW), 2),
+                     "screw_to_real_glass": round(sc.distToShape(ol.common(box(-99, 99, -99, 99, DISP_Z1 + 0.05, 99)))[0], 3)}
+json.dump(rep, open(os.path.join(OUTDIR, "report.json"), "w"), indent=1)
+print("REPORT", json.dumps(rep))
+
+doc = App.newDocument("shieldXL_snug_case")
+sh = doc.addObject("Spreadsheet::Sheet", "Params")
+sh.set("A1", "name"); sh.set("B1", "value"); sh.set("C1", "note")
+for i, (n, v, note) in enumerate(PARAMS):
+    sh.set("A%d" % (i + 2), n); sh.set("B%d" % (i + 2), str(v)); sh.set("C%d" % (i + 2), note)
+ot = doc.addObject("Part::Feature", "Tray"); ot.Shape = tray
+oc = doc.addObject("Part::Feature", "Cover"); oc.Shape = cover
+grp = doc.addObject("App::DocumentObjectGroup", "Board_stack")
+for n, s, c in stack_view:
+    o = doc.addObject("Part::Feature", n); o.Shape = s; grp.addObject(o)
+doc.recompute()
+App.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("CreateBackupFiles", False)     # no FCBak files beside the outputs
+doc.saveAs(os.path.join(OUTDIR, "shieldXL_snug_case.FCStd"))
+Part.export([ot], os.path.join(OUTDIR, "tray.step")); Part.export([oc], os.path.join(OUTDIR, "cover.step"))
+
+
+def zmin(shape): return shape.optimalBoundingBox(False, False).ZMin      # the exact lowest point: a loose bounding box would lift the part off the bed
+
+
+def stl(shape, name):
+    m = MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.03, AngularDeflection=0.15, Relative=False)
+    m.write(os.path.join(OUTDIR, name)); return m
+
+
+stl(tray, "tray.stl")
+tl = travel.copy(); tl.rotate(V(0, 0, 0), V(0, 1, 0), 180); tl.translate(V(0, 0, -zmin(tl))); stl(tl, "travel-lid_top-down.stl")
+ol = doc.addObject("Part::Feature", "Travel_lid"); ol.Shape = travel
+Part.export([ol], os.path.join(OUTDIR, "travel-lid.step"))
+if slider:
+    os_ = doc.addObject("Part::Feature", "Slider"); os_.Shape = slider
+    Part.export([os_], os.path.join(OUTDIR, "slider.step"))
+    sp = slider.copy(); sp.translate(V(-sp.BoundBox.Center.x, -sp.BoundBox.Center.y, -zmin(sp))); stl(sp, "slider.stl")   # on its flat underside, as it sits in the case: no supports
+if rest:
+    orr = doc.addObject("Part::Feature", "Display_rest"); orr.Shape = rest
+    Part.export([orr], os.path.join(OUTDIR, "display-rest.step"))
+    rp = rest.copy(); rp.translate(V(-rp.BoundBox.Center.x, -rp.BoundBox.Center.y, -ZST)); stl(rp, "display-rest.stl")   # flat on the bed, pegs up
+if glass:
+    og = doc.addObject("Part::Feature", "Acrylic_window"); og.Shape = glass
+    Part.export([og], os.path.join(OUTDIR, "display-window.step"))
+    rep["acrylic_window"]["cut_size"] = write_glass(OUTDIR)
+    json.dump(rep, open(os.path.join(OUTDIR, "report.json"), "w"), indent=1)
+doc.recompute(); doc.save()
+cf = cover.copy(); cf.rotate(V(0, 0, H / 2), V(0, 1, 0), 180); cf.translate(V(0, 0, -zmin(cf)))   # lid on the bed, turned about Y: the back wall stays at the back, where the slicer puts the seams
+mc = stl(cf, "cover_lid-down.stl")
+plate = stl(tray, "tray.stl"); mc.translate(0, 2 * HY + 8, 0); plate.addMesh(mc); plate.write(os.path.join(OUTDIR, "plate_both.stl"))
+
+import glob
+for junk in glob.glob(os.path.join(OUTDIR, "*.FCBak")) + glob.glob(os.path.join(OUTDIR, "*.FCStd1")) + glob.glob(os.path.join(OUTDIR, "*.FCStd.*")):
+    os.remove(junk)
+
+if RENDER:
+    from render import render
+    TR, CV = (0.55, 0.56, 0.60), (0.80, 0.79, 0.74)
+    st = [(s, c, 0.25) for n, s, c in (stack_view if PICS == "fine" else stack)]
+    ACC, GLS = (0.93, 0.45, 0.12), (0.15, 0.62, 0.35)      # the slider in the accent colour of the H2H case, the window in green
+    RST = (0.85, 0.75, 0.25)
+    ex = ([(slider, ACC, 0.03)] if slider else []) + ([(glass, GLS)] if glass else []) + ([(rest, RST)] if rest else [])
+    st = st + ex
+    up = lambda shp, dz: (lambda q: (q.translate(V(0, 0, dz)), q)[1])(shp.copy())
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_closed.png"), az=-125, el=32)
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_ports.png"), az=38, el=24)
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_right.png"), az=0, el=6)
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_back.png"), az=90, el=6)
+    render([(tray, TR)], os.path.join(OUTDIR, "view_tray.png"), az=-125, el=42)
+    render([(tray, TR)], os.path.join(OUTDIR, "view_tray_ports.png"), az=55, el=42)
+    render([(tray, TR)] + st, os.path.join(OUTDIR, "view_tray_with_board.png"), az=40, el=35)
+    render([(tray, TR), (cover, CV), (travel, (0.35, 0.36, 0.40))], os.path.join(OUTDIR, "view_travel.png"), az=38, el=24)
+    cu = cover.copy(); cu.rotate(V(0, 0, H / 2), V(1, 0, 0), 180)
+    render([(cu, CV)], os.path.join(OUTDIR, "view_cover_inside.png"), az=-125, el=42)
+    render([(tray, TR), (up(cover, 58), CV)] + [(up(s, 72 if n == "acrylic_panel" else 26), c, 0.25) for n, s, c in (stack_view if PICS == "fine" else stack)]
+           + ([(up(slider, 26), ACC, 0.03)] if slider else []) + ([(up(glass, 44), GLS)] if glass else []) + ([(up(rest, 26), RST)] if rest else []), os.path.join(OUTDIR, "view_exploded.png"), az=40, el=22)
+    if rest:
+        dn = box(DISP_X0 - 4, DISP_X1 + 4, DISP_Y0 - 4, DISP_Y1 + 6, ZSB - 1, H + 1)
+        render([(s.common(dn), c, 0.1) for n, s, c in stack if n in ("shield_pcb",)] + [(rest, RST, 0.03), (tray.common(dn), TR, 0.05)], os.path.join(OUTDIR, "view_display_rest.png"), az=-125, el=38, tol=0.05)
+        cut = box(-HX - 1, HX + 1, -19.0, HY + 1, 0, H + 1)      # a cut across the case at y = -19, seen from the front
+        render([(tray.common(cut), TR), (cover.common(cut), CV), (rest.common(cut), RST, 0.03)] + [(s.common(cut), c, 0.1) for n, s, c in stack if s.BoundBox.YMax > -19 and s.common(cut).Volume > 0]
+               + ([(glass.common(cut), GLS)] if glass else []), os.path.join(OUTDIR, "view_display_cut.png"), az=-90, el=4, tol=0.05)
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_front.png"), az=-90, el=6)
+    render([(tray, TR), (cover, CV)] + st, os.path.join(OUTDIR, "view_top.png"), az=-90, el=89)
+    if slider:
+        near = box(S1X - 22, S1X + 22, -HY - 3, -HY + 14, 0, H + 1)
+        render([(tray.common(near), TR), (cover.common(near), CV), (slider, ACC, 0.02)], os.path.join(OUTDIR, "view_slider_in_wall.png"), az=-112, el=14, tol=0.03)
+        render([(tray.common(near), TR), (cover.common(box(S1X, S1X + 22, -HY - 3, -HY + 14, 0, H + 1)), CV), (slider, ACC, 0.02)] + [(s.common(near), c, 0.05) for n, s, c in stack if s.BoundBox.intersect(near.BoundBox) and s.common(near).Volume > 0],
+               os.path.join(OUTDIR, "view_slider_cut.png"), az=-140, el=28, tol=0.03)
+        render([(slider, ACC, 0.01)], os.path.join(OUTDIR, "view_slider.png"), az=-125, el=28, width=1000, tol=0.01)
+        render([(slider, ACC, 0.01)], os.path.join(OUTDIR, "view_slider_back.png"), az=50, el=30, width=1000, tol=0.01)

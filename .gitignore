@@ -1,0 +1,13 @@
+# Print and CAD outputs: build them with build_snug.py, or get them from the releases.
+*.stl
+*.step
+*.stp
+*.bgcode
+*.FCStd
+*.FCBak
+*.FCStd1
+dist/
+__pycache__/
+.DS_Store
+*.tmp
+*.log

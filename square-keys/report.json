@@ -1,0 +1,235 @@
+{
+ "keys": "square",
+ "lid": "printed",
+ "outer": [
+  138.0,
+  92.0,
+  27.0
+ ],
+ "levels": {
+  "floor_top": 2.0,
+  "pi_underside": 4.4,
+  "split": 10.6,
+  "lip_top_and_right_split": 14.0,
+  "shield_underside": 16.8,
+  "shield_top": 18.4,
+  "lid_underside": 25.0,
+  "top": 27.0
+ },
+ "tray": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 35.42,
+  "height": 19.7
+ },
+ "cover": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 31.48,
+  "height": 16.4
+ },
+ "travel_lid": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 42.46
+ },
+ "slider": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 0.109,
+  "size": [
+   11.0,
+   8.62,
+   2.8
+  ],
+  "travel": 1.5,
+  "gap_each_side": {
+   "along_the_track": 0.2,
+   "above_and_below": 0.2,
+   "web_to_grip_and_flange": 0.15
+  }
+ },
+ "acrylic_window": {
+  "thickness": 1.0,
+  "pocket": [
+   71.0,
+   38.3,
+   3.0
+  ],
+  "glue_ledge": 2.0,
+  "lip": 0.8,
+  "gap_each_side": 0.15,
+  "below_lid_face": 0.85,
+  "cut_size": [
+   70.7,
+   38.0,
+   2.85
+  ]
+ },
+ "display_rest": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 2.12,
+  "size": [
+   76.09,
+   47.5,
+   3.8
+  ],
+  "thickness": 3.0
+ },
+ "cuts_that_removed_nothing": [],
+ "screws": [
+  {
+   "place": "lid",
+   "count": 5,
+   "screw": "M2.5 x 16",
+   "head": "countersunk 90 deg (ISO 14581 or ISO 7046), 0.1 below the lid face",
+   "hole": 2.8,
+   "thread": "3 cut their thread in 2.2 mm holes in the tray columns, 2 go into the Pi standoffs",
+   "tip_z": 10.9
+  },
+  {
+   "place": "floor",
+   "count": 4,
+   "screw": "M2.5 x 6",
+   "head": "socket head cap, 4.5 x 2.5, 0.1 inside the floor",
+   "hole": 2.8,
+   "pocket": [
+    4.8,
+    2.6
+   ],
+   "thread": "Pi standoffs, 2.8 mm deep",
+   "tip_z": 8.6
+  },
+  {
+   "place": "shield, beside the 40 pin header",
+   "count": 2,
+   "screw": "M2.5 x 6",
+   "head": "pan or socket head, under the lid",
+   "thread": "Pi standoffs"
+  }
+ ],
+ "checks": {
+  "tray_cover_overlap_mm3": 0.0,
+  "travel_lid_overlap_mm3": 0.0,
+  "travel_lid": {
+   "pushed_down_0.3_hits_the_lid_face_mm3": 21.243,
+   "grip_ribs_in_the_case_walls_mm3": 14.37,
+   "rib_press": 0.1
+  },
+  "stack_in_tray_mm3": {},
+  "stack_in_cover_mm3": {},
+  "stack_dropping_into_tray_mm3": {},
+  "cover_coming_down_mm3": {},
+  "slider": {
+   "closed_at_+1_mm3": {},
+   "sliding_in_from_the_front_at_+1_mm3": {},
+   "closed_at_-1_mm3": {},
+   "sliding_in_from_the_front_at_-1_mm3": {},
+   "held_mm3": {
+    "pulled_out_0.4": 3.075,
+    "pushed_in_0.4": 1.062,
+    "lifted_0.4": 1.037,
+    "pressed_down_0.4": 2.74,
+    "past_the_end_0.4": 0.575
+   },
+   "gaps_mm": {
+    "to_cover": 0.15,
+    "to_tray": 0.2,
+    "to_stack": 0.5,
+    "knob_in_slot_each_side": 0.2
+   }
+  },
+  "acrylic_window_overlap_mm3": 0.0,
+  "acrylic_window_gaps_mm": {
+   "to_pocket_wall": 0.15,
+   "to_display": 0.35,
+   "to_cover": 0.05
+  },
+  "gaps_mm": {
+   "jack_thread_to_hole_radial": 0.2,
+   "jack_body_to_back_wall": 0.2,
+   "midi_jack_to_tray": 0.3,
+   "midi_jack_to_cover": 0.3,
+   "pi_board_on_the_bosses": 0.0,
+   "pi_board_to_tray_sideways": 0.3,
+   "pi_usb_c_to_tray": 1.416,
+   "pi_usb_eth_to_tray": 0.209,
+   "pi_usb_eth_to_cover": 0.331,
+   "shield_edge_to_cover_wall": {
+    "left": 0.98,
+    "right": 0.534,
+    "front": 0.46
+   },
+   "cover_posts_to_shield": 0.1,
+   "display_glass_to_lid": 0.2,
+   "encoder_body_to_lid": 0.1,
+   "pin_to_shield_hole_radial": 0.2,
+   "window_to_pocket_wall": 0.15
+  },
+  "snaps_bite_when_cover_lifts_0.5_mm3": 4.8,
+  "cover_stops_board_lifting_0.3_mm3": {
+   "shield_pcb": 24.54,
+   "jack0": 1.715,
+   "jack1": 1.715,
+   "jack2": 1.715,
+   "jack3": 1.715,
+   "enc0": 29.987,
+   "enc1": 30.1,
+   "enc2": 30.128,
+   "oled": 51.767
+  },
+  "display": {
+   "rest_overlap_mm3": 0.0,
+   "rest_to_display_board": 0.0,
+   "peg_in_display_hole_radial": 0.1,
+   "tray_pin_in_rest_radial": 0.1,
+   "cover_to_display_glass_sideways": 0.5,
+   "cover_to_display_board_without_spring_feet": 0.1,
+   "spring_feet_in_board_mm3": 8.192,
+   "spring_preload": 0.4,
+   "display_lifted_0.3_hits_cover_mm3": 51.767
+  },
+  "nuts": {
+   "overlap_with_case_mm3": 0.0,
+   "seat_depth": 1.0,
+   "wall_under_the_nut": 2.79,
+   "nose_past_the_seat": 4.91,
+   "nut_thickness": 4.75,
+   "between_two_nuts_flat_to_flat": 1.78,
+   "nut_to_travel_lid": 1.04,
+   "ring_under_the_nut": 1.85,
+   "thread_in_the_nut": 4.21
+  },
+  "outer_skin": {
+   "named_openings": {
+    "coin slot": 2,
+    "lid screw": 5,
+    "display window": 1,
+    "key": 3,
+    "encoder": 3,
+    "jack nut seat": 1,
+    "slider track": 1,
+    "LED": 4,
+    "Ethernet and USB": 1,
+    "Pi audio jack": 1,
+    "3.5 mm jack": 2,
+    "SD card": 1,
+    "floor screw": 4,
+    "floor vents": 15,
+    "USB-C": 1
+   },
+   "openings_without_a_name": []
+  },
+  "real_jack_models_in_case_mm3": 0.0
+ },
+ "corner": {
+  "screw_in_tray_mm3": 6.534,
+  "screw_in_cover_mm3": 0.0,
+  "screw_in_rest_mm3": 0.0,
+  "screw_in_oled_mm3": 0.0,
+  "screw_to_glass": 0.15,
+  "thread_in_column": 5.9,
+  "screw_to_real_glass": 0.15
+ }
+}
