@@ -1,0 +1,587 @@
+// <case-device>: the shieldXL case in 3D, driven by one number.
+//
+//   device.progress = 0..1   0 exploded, then it assembles, turns its screen to
+//                            you, and the screen powers on near the end
+//   device.shift = 0..1      slides the case to the left half (desktop)
+//   device.screen = canvas   the live screen texture (a <four-screen> canvas)
+//
+// The model is the CAD assembly of the case (public/model/case.glb, built by
+// tools/build_model.sh): a norns shield on a Raspberry Pi 4 in a printed tray
+// and cover. The case's own axes are read from its parts. It comes apart the
+// way it is built: layers stacked along the up axis with a gap between them,
+// and it goes together from the inside out, so a part only ever moves toward
+// parts that are already home. Nothing passes through anything
+// (tools/check_motion.py checks the same paths on the CAD solids).
+// The component comes from the website of four, by the same author.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+// The layers, from the board outward. "board" never moves: the Pi, the shield
+// with its jacks, and the printed rest of the display. Below it: the tray, with
+// its feet and the heads of the floor screws. Above it: the display, then the
+// cover (with its acrylic window), then the knobs, the key caps and the heads
+// of the lid screws. Every part of the case is drawn to drop straight in, so
+// each layer moves along the up axis only.
+const BELOW = ["bottom"] as const;
+const ABOVE = ["screen", "shell", "caps"] as const;
+type Layer = (typeof BELOW)[number] | (typeof ABOVE)[number] | "board" | "slider" | "card" | "lid";
+
+function layerOf(name: string): Layer {
+  if (/^(Clear_lid|Travel_lid)/i.test(name)) return "lid";
+  if (/^(Bottom_plate|Foot_|Floor_screw_)/i.test(name)) return "bottom";
+  if (/^(OLED|Screen_(pcb|connector|flex|screw))/i.test(name)) return "screen";
+  if (/^(Shell|Screen_window)/i.test(name)) return "shell";
+  if (/^TRS_slider/i.test(name)) return "slider";
+  if (/^SD_card/i.test(name)) return "card";
+  if (/^(Knob_|Cap_|Lid_screw_)/i.test(name)) return "caps";
+  return "board";
+}
+const GAP = 12; // mm of air between layers when apart
+// The slider for the TRS switch sits under the shield and over a connector of
+// the Pi, so it cannot come from above or below. It goes in as it does on the
+// bench: from the front, at its own height, onto the knob of the switch. It
+// is home before the cover starts down (the cover's wall closes over it).
+// The SD card goes in last, through its slot in the front wall of the tray.
+// So the tray is home at BELOW_END of the assembly, and the card follows.
+// back: mm toward the back when apart (negative is the front). window: the
+// part of the assembly in which it slides home.
+const BELOW_END = 0.84;
+const SIDE: Partial<Record<Layer, { back: number; window: [number, number] }>> = {
+  slider: { back: -24, window: [0.08, 0.32] },
+  card: { back: -22, window: [0.86, 1] },
+};
+
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const span = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+// lands softly, and never past home: an overshoot would push a part into the one it meets
+const land = (t: number) => 1 - Math.pow(1 - easeInOut(t), 1.6);
+
+// phases of the whole progress
+const P_ASM: [number, number] = [0.06, 0.58];
+const P_TURN: [number, number] = [0.5, 0.82];
+const P_ON: [number, number] = [0.8, 0.92];
+
+// scratch objects for the frame loop: it allocates nothing, so a phone never pauses to collect
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _e = new THREE.Euler();
+
+type Part = {
+  obj: THREE.Object3D;
+  layer: Layer;
+  home: THREE.Vector3;
+  homeQ: THREE.Quaternion;
+  jitter: THREE.Euler; // a small turn while apart, only for knobs and caps
+  offset: number; // mm along the up axis when apart
+  back: number; // mm toward the back when apart (a part that slides in from the side)
+  lo: number; // its span along the up axis when home, mm
+  hi: number;
+  window: [number, number]; // the part of the assembly (0..1) in which its layer lands
+};
+
+export class CaseDevice extends HTMLElement {
+  private static petg = new THREE.MeshPhysicalMaterial({ color: 0x0c0d0e, metalness: 0, roughness: 0.56, clearcoat: 0.14, clearcoatRoughness: 0.55, envMapIntensity: 0.8 });
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(28, 1, 1, 5000);
+  private pivot = new THREE.Group(); // turns the whole case
+  private model = new THREE.Group(); // the case, in mm
+  private parts: Part[] = [];
+  private screenMat: THREE.MeshBasicMaterial | null = null;
+  private glowMat: THREE.MeshBasicMaterial | null = null;
+  private tex: THREE.CanvasTexture | null = null;
+  private upPerMm = new THREE.Vector3(0, 0.001, 0); // the case's up axis, in the parts' frame
+  private backPerMm = new THREE.Vector3(0, 0, -0.001); // toward the ports, in the parts' frame
+  private key!: THREE.DirectionalLight;
+  private axes = { R: new THREE.Vector3(1, 0, 0), B: new THREE.Vector3(0, 0, -1), U: new THREE.Vector3(0, 1, 0) };
+  private rAssembled = 75;
+  private _progress = 0;
+  private _shift = 0;
+  private shiftNow = 0;
+  private pointer = new THREE.Vector2();
+  private pointerNow = new THREE.Vector2();
+  private visible = true;
+  private dirty = true;
+  private t0 = performance.now();
+  private qHero = new THREE.Quaternion();
+  private qFace = new THREE.Quaternion();
+  ready: Promise<void>;
+  private resolveReady!: () => void;
+
+  constructor() {
+    super();
+    this.ready = new Promise((r) => (this.resolveReady = r));
+  }
+
+  set progress(v: number) {
+    const p = clamp(v);
+    if (p !== this._progress) {
+      this._progress = p;
+      this.dirty = true;
+    }
+  }
+  get progress() {
+    return this._progress;
+  }
+  set shift(v: number) {
+    this._shift = clamp(v);
+    this.dirty = true;
+  }
+
+  /** The live screen: a canvas that changes (four-screen's canvas). */
+  set screen(canvas: HTMLCanvasElement) {
+    this.tex?.dispose();
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    t.anisotropy = 4;
+    this.tex = t;
+    if (this.screenMat) {
+      this.screenMat.map = t;
+      this.screenMat.needsUpdate = true;
+    }
+  }
+  /** Call after the screen canvas painted a new frame. */
+  screenChanged() {
+    if (this.tex) this.tex.needsUpdate = true;
+    if (this._progress > P_ON[0]) this.dirty = true;
+  }
+
+  connectedCallback() {
+    if (this.renderer) return;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    this.appendChild(canvas);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      this.classList.add("no-webgl");
+      this.dispatchEvent(new Event("nowebgl"));
+      return;
+    }
+    this.renderer = renderer;
+    // a phone gets fewer pixels: the case is the same, and the GPU has half the work
+    const touch = matchMedia("(pointer: coarse)").matches;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor(0x000000, 0);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.85;
+    const key = (this.key = new THREE.DirectionalLight(0xfff4e6, 2.8));
+    key.position.set(-180, 260, 220);
+    // a black case on a dark page lives on its edges: two rim lights from behind
+    const rim = new THREE.DirectionalLight(0xbfd2ff, 3.4);
+    rim.position.set(240, 80, -260);
+    const rim2 = new THREE.DirectionalLight(0xfff0dc, 2.2);
+    rim2.position.set(-260, 40, -200);
+    const fill = new THREE.HemisphereLight(0x9aa3b5, 0x0a0a0c, 0.35);
+    this.scene.add(key, rim, rim2, fill, this.pivot);
+    this.pivot.add(this.model);
+    this.model.scale.setScalar(1000); // metres to mm
+
+    // until the model is in, face the default way (set from the parts in load)
+    this.qFace.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+    this.qHero.copy(this.qFace);
+
+    new ResizeObserver(() => this.resize()).observe(this);
+    new IntersectionObserver(([e]) => (this.visible = e.isIntersecting)).observe(this);
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      this.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    });
+    this.load();
+    const loop = () => {
+      requestAnimationFrame(loop);
+      // on a phone the guide fades the case out: it is fixed, so it stays "visible"
+      if (this.visible && this.style.opacity !== "0") this.frame();
+    };
+    requestAnimationFrame(loop);
+  }
+
+  private async load() {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const src =
+      this.getAttribute("model") ??
+      (import.meta.env.DEV ? new URLSearchParams(location.search).get("model") : null) ??
+      `${import.meta.env.BASE_URL}model/case.glb`;
+    const gltf = await loader.loadAsync(src);
+    let root: THREE.Object3D = gltf.scene;
+    // the named parts sit under one or more single-child wrappers
+    while (root.children.length === 1 && root.children[0].children.length > 0) root = root.children[0];
+
+    // centre the assembled case at the origin
+    gltf.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    gltf.scene.position.sub(box.getCenter(new THREE.Vector3()));
+    this.model.add(gltf.scene);
+
+    // measure with the pivot at rest: then world = model frame in mm
+    const savedQ = this.pivot.quaternion.clone();
+    const savedP = this.pivot.position.clone();
+    this.pivot.quaternion.identity();
+    this.pivot.position.set(0, 0, 0);
+    this.pivot.updateMatrixWorld(true); // the pivot's own matrix too, not only its children
+    // a knob's pointer is its own node: hang it on the knob, so they fly as one
+    for (const ptr of [...root.children].filter((c) => /^Pointer_/i.test(c.name))) {
+      const knob = root.children.find((c) => c.name === ptr.name.replace(/^Pointer_/i, "Knob_"));
+      if (knob) knob.attach(ptr);
+    }
+    const parts = [...root.children];
+    const find = (re: RegExp) => parts.find((p) => re.test(p.name));
+    const boxOf = (o?: THREE.Object3D) => (o ? new THREE.Box3().setFromObject(o) : null);
+    const mid = (o?: THREE.Object3D) => boxOf(o)?.getCenter(new THREE.Vector3()) ?? null;
+
+    // the case's own axes, read from its parts: R points from E2 to E3 (right),
+    // B from E2 to E1 (the back, where the ports are), U = R x B (the screen side)
+    const e1 = mid(find(/^Knob_E1/i)), e2 = mid(find(/^Knob_E2/i)), e3 = mid(find(/^Knob_E3/i));
+    const snap = (v: THREE.Vector3) => {
+      const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)];
+      const i = a.indexOf(Math.max(...a));
+      return new THREE.Vector3().setComponent(i, Math.sign(v.getComponent(i)));
+    };
+    let R = new THREE.Vector3(1, 0, 0), B = new THREE.Vector3(0, 0, -1);
+    if (e1 && e2 && e3) {
+      R = snap(e3.clone().sub(e2));
+      // E1 is behind E2 and far to its left: only the part across R says where the back is
+      const d = e1.clone().sub(e2);
+      B = snap(d.addScaledVector(R, -d.dot(R)));
+    }
+    const U = new THREE.Vector3().crossVectors(R, B);
+    this.axes = { R, B, U };
+    // facing: R to the right, B up, U toward the camera
+    this.qFace.setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, B, U).transpose());
+    // the hero: tipped back so you look onto the top from the front, then turned
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.9);
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.55);
+    this.qHero.copy(yaw).multiply(tilt).multiply(this.qFace);
+
+    // 1 mm along U, expressed in the parts' parent frame
+    const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(this.model.matrixWorld);
+    const lin = new THREE.Matrix3().setFromMatrix4(toRoot);
+    this.upPerMm.copy(U).multiplyScalar(0.001).applyMatrix3(lin);
+    this.backPerMm.copy(B).multiplyScalar(0.001).applyMatrix3(lin);
+
+    // each part's span along U when home, in mm
+    const span = (o: THREE.Object3D) => {
+      const b = new THREE.Box3().setFromObject(o);
+      const c = [b.min, b.max];
+      let lo = Infinity, hi = -Infinity;
+      for (const x of c) for (const y of c) for (const z of c) {
+        const d = new THREE.Vector3(x.x, y.y, z.z).dot(U);
+        lo = Math.min(lo, d);
+        hi = Math.max(hi, d);
+      }
+      return [lo, hi] as const;
+    };
+    const byLayer = new Map<Layer, THREE.Object3D[]>();
+    for (const obj of parts) {
+      const l = layerOf(obj.name);
+      if (l === "lid") obj.visible = false;
+      else this.material(obj);
+      byLayer.set(l, [...(byLayer.get(l) ?? []), obj]);
+    }
+    const layerSpan = (l: Layer) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const o of byLayer.get(l) ?? []) {
+        const [a, b] = span(o);
+        lo = Math.min(lo, a);
+        hi = Math.max(hi, b);
+      }
+      return [lo, hi] as const;
+    };
+    const [boardLo, boardHi] = layerSpan("board");
+    // apart: each layer clears the one inside it by GAP
+    const offset = new Map<Layer, number>();
+    let edge = boardLo;
+    for (const l of BELOW) {
+      if (!byLayer.has(l)) continue;
+      const [lo, hi] = layerSpan(l);
+      const o = edge - GAP - hi;
+      offset.set(l, o);
+      edge = lo + o;
+    }
+    edge = boardHi;
+    for (const l of ABOVE) {
+      if (!byLayer.has(l)) continue;
+      const [lo, hi] = layerSpan(l);
+      const o = edge + GAP - lo;
+      offset.set(l, o);
+      edge = hi + o;
+    }
+    // together: inside out, one layer at a time on each side
+    const windows = new Map<Layer, [number, number]>();
+    const order = (list: readonly Layer[], end = 1) => {
+      const present = list.filter((l) => byLayer.has(l));
+      present.forEach((l, k) => windows.set(l, [(k / present.length) * end, ((k + 1) / present.length) * end]));
+    };
+    order(BELOW, byLayer.has("card") ? BELOW_END : 1);
+    order(ABOVE);
+    for (const [l, s] of Object.entries(SIDE) as [Layer, { back: number; window: [number, number] }][]) windows.set(l, s.window);
+
+    let i = 0;
+    for (const [layer, objs] of byLayer) {
+      if (layer === "lid") continue;
+      for (const obj of objs) {
+        const seed = Math.sin(++i * 12.9898) * 43758.5453;
+        const r = (k: number) => Math.sin(seed * k);
+        const [lo, hi] = span(obj);
+        this.parts.push({
+          obj,
+          layer,
+          lo,
+          hi,
+          home: obj.position.clone(),
+          homeQ: obj.quaternion.clone(),
+          jitter: layer === "caps" ? new THREE.Euler(r(1.3) * 0.35, r(2.1) * 0.6, r(3.7) * 0.35) : new THREE.Euler(),
+          offset: offset.get(layer) ?? 0,
+          back: SIDE[layer]?.back ?? 0,
+          window: windows.get(layer) ?? [0, 0],
+        });
+      }
+    }
+    this.addScreen(find(/^OLED/i) ?? find(/^Screen_window/i), find(/^Screen_window/i));
+
+    const shell = boxOf(find(/^Shell/i)) ?? new THREE.Box3().setFromObject(root);
+    const size = shell.getSize(new THREE.Vector3());
+    this.rAssembled = Math.abs(size.dot(R)) / 2 + 8;
+    this.pivot.quaternion.copy(savedQ);
+    this.pivot.position.copy(savedP);
+    // compile every shader now, before the first scroll asks for a frame, then
+    // fade the case in: no hitch and no pop on the first scroll
+    try {
+      await this.renderer!.compileAsync(this.scene, this.camera);
+    } catch {
+      /* compileAsync is an optimisation; a frame compiles anything left */
+    }
+    this.dirty = true;
+    this.frame();
+    requestAnimationFrame(() => this.classList.add("ready"));
+    this.resolveReady();
+    this.dispatchEvent(new Event("load"));
+  }
+
+  // materials chosen by part, over the CAD's own colours
+  private material(obj: THREE.Object3D) {
+    const name = obj.name;
+    // Black PETG, tray and cover alike, so the case reads as one object: matte
+    // with a slight satin, which lets the chamfers and the seam catch the rim
+    // light. The slider is the one light part.
+    const pick = (): THREE.Material | null => {
+      if (/^(Shell|Bottom_plate)/i.test(name)) return CaseDevice.petg;
+      if (/^TRS_slider/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0xece6d8, metalness: 0, roughness: 0.62 });
+      // the acrylic window, clear with a light green tint
+      if (/^Screen_window/i.test(name))
+        return new THREE.MeshPhysicalMaterial({ color: 0x1d7a48, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.1, envMapIntensity: 1.6, depthWrite: false });
+      if (/^(Lid_screw_|Floor_screw_)/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0x0c0c0d, metalness: 0.7, roughness: 0.42 });
+      if (/^OLED/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.35, metalness: 0.2 });
+      // soft touch rubber: no gloss at all
+      if (/^Knob_/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0x0d0d0e, metalness: 0, roughness: 0.94, envMapIntensity: 0.7 });
+      if (/^Pointer_/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.5 });
+      if (/^Cap_/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0x0f0f11, metalness: 0, roughness: 0.58 });
+      if (/^Foot_/i.test(name)) return new THREE.MeshStandardMaterial({ color: 0x070708, roughness: 0.95 });
+      return null;
+    };
+    const m = pick();
+    obj.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      // a pointer hung on its knob keeps the pointer's light finish
+      for (let a = o.parent; a && a !== obj; a = a.parent) {
+        if (/^Pointer_/i.test(a.name)) {
+          mesh.material = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.5 });
+          return;
+        }
+      }
+      if (m) mesh.material = m;
+      else {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mm of mats) if ("envMapIntensity" in mm) (mm as THREE.MeshStandardMaterial).envMapIntensity = 0.9;
+      }
+    });
+  }
+
+  // a lit plane on the OLED, under the window glass, with a soft glow over it.
+  // Called with the pivot at rest, so world coordinates are the model frame in mm.
+  private addScreen(host?: THREE.Object3D, glass?: THREE.Object3D) {
+    glass ??= host;
+    if (!host || !glass) return;
+    const { R, B, U } = this.axes;
+    const gb = new THREE.Box3().setFromObject(glass);
+    const hb = new THREE.Box3().setFromObject(host);
+    const along = (b: THREE.Box3, v: THREE.Vector3) => Math.abs(b.getSize(new THREE.Vector3()).dot(v));
+    let w = along(gb, R) * 0.94;
+    let d = along(gb, B) * 0.92;
+    // the top of the OLED along U, and the window's middle across it
+    const ui = [U.x, U.y, U.z].findIndex((c) => c !== 0);
+    const top = U.getComponent(ui) > 0 ? hb.max.getComponent(ui) : hb.min.getComponent(ui);
+    const centre = gb.getCenter(new THREE.Vector3());
+    // The model says where the picture is: the OLED's UVs run 0..1 over its lit
+    // area, u to the right and v from the back edge to the front. They are
+    // linear across the panel, so two far corners give the whole rectangle.
+    host.updateMatrixWorld(true);
+    const seen: { r: number; b: number; u: number; v: number }[] = [];
+    host.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      const uv = g?.attributes.uv, pos = g?.attributes.position;
+      if (!uv || !pos) return;
+      const p = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        seen.push({ r: p.dot(R), b: p.dot(B), u: uv.getX(i), v: uv.getY(i) });
+      }
+    });
+    // the front left corner and the back right corner
+    const uv0 = seen.reduce<(typeof seen)[number] | null>((a, s) => (!a || s.r + s.b < a.r + a.b ? s : a), null);
+    const uv1 = seen.reduce<(typeof seen)[number] | null>((a, s) => (!a || s.r + s.b > a.r + a.b ? s : a), null);
+    if (uv0 && uv1 && Math.abs(uv1.u - uv0.u) > 1e-3 && Math.abs(uv1.v - uv0.v) > 1e-3) {
+      const perU = (uv1.r - uv0.r) / (uv1.u - uv0.u); // mm along R for the whole picture
+      const perV = (uv1.b - uv0.b) / (uv1.v - uv0.v); // mm along B, negative: v grows to the front
+      w = Math.abs(perU);
+      d = Math.abs(perV);
+      const r = uv0.r + (0.5 - uv0.u) * perU, b = uv0.b + (0.5 - uv0.v) * perV;
+      centre.addScaledVector(R, r - centre.dot(R)).addScaledVector(B, b - centre.dot(B));
+    }
+    centre.setComponent(ui, top + U.getComponent(ui) * 0.06);
+    const basis = new THREE.Matrix4().makeBasis(R, B, U);
+    // world (mm) to the host part's own frame
+    host.updateMatrixWorld(true);
+    const toHost = new THREE.Matrix4().copy(host.matrixWorld).invert();
+    const place = (mesh: THREE.Mesh, lift: number) => {
+      const m = basis.clone().setPosition(centre.clone().addScaledVector(U, lift));
+      mesh.applyMatrix4(m.premultiply(toHost));
+      host.add(mesh);
+    };
+    this.screenMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, map: this.tex });
+    place(new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.screenMat), 0);
+
+    const g = document.createElement("canvas");
+    g.width = 256;
+    g.height = 128;
+    const c = g.getContext("2d")!;
+    const grad = c.createRadialGradient(128, 64, 10, 128, 64, 128);
+    grad.addColorStop(0, "rgba(246,236,214,0.5)");
+    grad.addColorStop(1, "rgba(246,236,214,0)");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 256, 128);
+    this.glowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    place(new THREE.Mesh(new THREE.PlaneGeometry(w * 1.6, d * 1.9), this.glowMat), 0.8);
+  }
+
+  private resize() {
+    if (!this.renderer) return;
+    const w = this.clientWidth || innerWidth;
+    const h = this.clientHeight || innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    // a resize clears the canvas: draw again at once, so no blank frame shows
+    this.dirty = true;
+    this.frame();
+  }
+
+  private frame() {
+    if (!this.renderer) return;
+    const now = performance.now();
+    const t = (now - this.t0) / 1000;
+    const p = this._progress;
+    const asm = span(p, ...P_ASM);
+    const turn = easeInOut(span(p, ...P_TURN));
+    const on = easeOut(span(p, ...P_ON));
+
+    // parts: fly home in their windows, with a little tumble while apart
+    let lowNow = Infinity, highNow = -Infinity;
+    for (const part of this.parts) {
+      const [w0, w1] = part.window;
+      // a part that comes from the side stays at its height and slides home in its window
+      const k = part.offset ? land(span(asm, w0, w1)) : 1;
+      const slide = part.back ? land(span(asm, w0, w1)) : 1;
+      const apart = 1 - k;
+      part.obj.position
+        .copy(part.home)
+        .addScaledVector(this.upPerMm, part.offset * apart)
+        .addScaledVector(this.backPerMm, part.back * (1 - slide));
+      lowNow = Math.min(lowNow, part.lo + part.offset * apart);
+      highNow = Math.max(highNow, part.hi + part.offset * apart);
+      // a knob or cap turns a little while apart, and is square by the time it is near
+      const turnK = apart * apart;
+      part.obj.quaternion
+        .copy(part.homeQ)
+        .multiply(_q.setFromEuler(_e.set(part.jitter.x * turnK, part.jitter.y * turnK, part.jitter.z * turnK)));
+    }
+    // the camera frames the stack as it is now: centred, and as tall as it is
+    if (!this.parts.length) lowNow = highNow = 0;
+    this.model.position.copy(this.axes.U).multiplyScalar(-(lowNow + highNow) / 2);
+    const stackR = Math.max(this.rAssembled, (highNow - lowNow) / 2 + 20);
+
+    // the case: hero angle with a slow drift, turning to face you
+    const idle = 1 - span(p, 0, 0.3);
+    this.pointerNow.lerp(this.pointer, 0.05);
+    const drift = _q.setFromEuler(
+      _e.set(
+        Math.sin(t * 0.35) * 0.05 * idle + this.pointerNow.y * 0.06,
+        Math.sin(t * 0.22) * 0.12 * idle + this.pointerNow.x * 0.1,
+        0,
+      ),
+    );
+    // in the guide the case leans a little, so it keeps its depth beside the text
+    const lean = _q2.setFromEuler(_e.set(-0.12 * this.shiftNow, 0.32 * this.shiftNow, 0));
+    this.pivot.quaternion.copy(this.qHero).slerp(this.qFace, turn).premultiply(lean).premultiply(drift);
+    this.pivot.position.y = Math.sin(t * 0.6) * 1.5 * idle;
+
+    // camera distance: fit the exploded stack, then the assembled case
+    const fit = stackR;
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * this.camera.aspect);
+    const portrait = this.camera.aspect < 1;
+    const room = portrait ? 1.16 : 1.25;
+    // the case comes closer as its screen lights, and again beside the guide
+    // (there only as far as its whole width still fits the left half)
+    const closer = Math.max((portrait ? 0.04 : 0.2) * on * (1 - this.shiftNow), 0.07 * this.shiftNow);
+    const dist = ((fit * room) / Math.sin(Math.min(vFov, hFov) / 2)) * (1 - closer);
+    this.camera.position.set(0, 0, dist);
+    this.camera.lookAt(0, 0, 0);
+
+    // desktop guide: slide the case into the left half
+    this.shiftNow += (this._shift - this.shiftNow) * 0.08;
+    if (Math.abs(this._shift - this.shiftNow) > 0.0005) this.dirty = true;
+    // in the hero the case makes room for the words: up on a phone, to the
+    // right on a wide screen; it comes to the middle as it assembles
+    const w = this.renderer.domElement.width;
+    const h = this.renderer.domElement.height;
+    const room2 = 1 - easeInOut(clamp(asm * 1.6));
+    const offX = w * 0.24 * this.shiftNow - (portrait ? 0 : w * 0.13 * room2);
+    const offY = portrait ? h * 0.13 * room2 : 0;
+    if (Math.abs(offX) > 0.5 || Math.abs(offY) > 0.5) this.camera.setViewOffset(w, h, offX, offY, w, h);
+    else this.camera.clearViewOffset();
+
+    // facing you, the top face would mirror the room too brightly
+    this.scene.environmentIntensity = 0.85 - 0.5 * turn;
+    this.key.intensity = 2.8 - 1.8 * turn;
+
+    // the screen powers on
+    if (this.screenMat) {
+      const c = on * 1.0;
+      this.screenMat.color.setRGB(c, c, c);
+    }
+    if (this.glowMat) this.glowMat.opacity = on * 0.22;
+
+    const moving = idle > 0 || this.pointerNow.distanceTo(this.pointer) > 0.0005 || this.dirty;
+    if (!moving) return;
+    this.dirty = false;
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+customElements.define("case-device", CaseDevice);

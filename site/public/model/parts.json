@@ -1,0 +1,834 @@
+{
+ "units": "mm",
+ "frame": "GLB scene frame (three.js world before any transform): +X to the right, +Y up out of the top face, +Z towards the front edge (the player). Origin at the centre of the Shell bounding box.",
+ "cad_origin_in_scene": [
+  0,
+  -18.8,
+  0
+ ],
+ "note": "Each part node sits at its own box centre (center), with no rotation and scale 1; its mesh hangs in an unnamed child that holds the dequantization matrix. In three.js the named node is an Object3D: set materials on its mesh children.",
+ "screen": {
+  "node": "OLED_panel",
+  "face": "+Y",
+  "face_y": 6,
+  "viewing_window": {
+   "min": [
+    -55.31,
+    6,
+    3.32
+   ],
+   "max": [
+    6.13,
+    6,
+    34.04
+   ],
+   "size": [
+    61.44,
+    30.72
+   ]
+  },
+  "uv": "TEXCOORD_0: u 0 to 1 from the left edge to the right edge of the viewing window, v 0 at the back edge (top of the picture) to 1 at the front edge, as glTF expects; a three.js texture with flipY = false shows the picture upright. Outside the window (under the top face) the UVs run past 0..1."
+ },
+ "parts": [
+  {
+   "name": "Shell",
+   "triangles": 10934,
+   "min": [
+    -69,
+    -8.2,
+    -46
+   ],
+   "max": [
+    69,
+    8.2,
+    46
+   ],
+   "size": [
+    138,
+    16.4,
+    92
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "group": "shell"
+  },
+  {
+   "name": "Bottom_plate",
+   "triangles": 14956,
+   "min": [
+    -69,
+    -18.8,
+    -46
+   ],
+   "max": [
+    69,
+    0.9,
+    46
+   ],
+   "size": [
+    138,
+    19.7,
+    92
+   ],
+   "center": [
+    0,
+    -8.95,
+    0
+   ],
+   "group": "bottom"
+  },
+  {
+   "name": "Screen_window",
+   "triangles": 252,
+   "min": [
+    -59.75,
+    6.35,
+    -0.46
+   ],
+   "max": [
+    10.95,
+    7.35,
+    37.54
+   ],
+   "size": [
+    70.7,
+    1,
+    38
+   ],
+   "center": [
+    -24.4,
+    6.85,
+    18.54
+   ],
+   "group": "screen"
+  },
+  {
+   "name": "TRS_slider",
+   "triangles": 690,
+   "min": [
+    34.22,
+    -6.8,
+    38.58
+   ],
+   "max": [
+    45.22,
+    -4,
+    47.2
+   ],
+   "size": [
+    11,
+    2.8,
+    8.62
+   ],
+   "center": [
+    39.72,
+    -5.4,
+    42.89
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "OLED_panel",
+   "triangles": 28,
+   "min": [
+    -61.69,
+    3.65,
+    -0.48
+   ],
+   "max": [
+    12.51,
+    6,
+    42.52
+   ],
+   "size": [
+    74.2,
+    2.35,
+    43
+   ],
+   "center": [
+    -24.59,
+    4.83,
+    21.02
+   ],
+   "group": "screen"
+  },
+  {
+   "name": "Screen_pcb",
+   "triangles": 988,
+   "min": [
+    -65.59,
+    0.5,
+    -4.98
+   ],
+   "max": [
+    16.41,
+    3.65,
+    42.52
+   ],
+   "size": [
+    82,
+    3.15,
+    47.5
+   ],
+   "center": [
+    -24.59,
+    2.08,
+    18.77
+   ],
+   "group": "screen"
+  },
+  {
+   "name": "SD_card",
+   "triangles": 12,
+   "min": [
+    32.5,
+    -15.9,
+    30.85
+   ],
+   "max": [
+    44.45,
+    -14.4,
+    46
+   ],
+   "size": [
+    11.95,
+    1.5,
+    15.15
+   ],
+   "center": [
+    38.47,
+    -15.15,
+    38.43
+   ],
+   "group": "card"
+  },
+  {
+   "name": "Floor_screw_1",
+   "triangles": 356,
+   "min": [
+    11.75,
+    -18.7,
+    -20.24
+   ],
+   "max": [
+    16.25,
+    -16.2,
+    -15.74
+   ],
+   "size": [
+    4.5,
+    2.5,
+    4.5
+   ],
+   "center": [
+    14,
+    -17.45,
+    -17.99
+   ],
+   "group": "bottom"
+  },
+  {
+   "name": "Floor_screw_2",
+   "triangles": 356,
+   "min": [
+    60.75,
+    -18.7,
+    -20.24
+   ],
+   "max": [
+    65.25,
+    -16.2,
+    -15.74
+   ],
+   "size": [
+    4.5,
+    2.5,
+    4.5
+   ],
+   "center": [
+    63,
+    -17.45,
+    -17.99
+   ],
+   "group": "bottom"
+  },
+  {
+   "name": "Floor_screw_3",
+   "triangles": 356,
+   "min": [
+    11.75,
+    -18.7,
+    37.76
+   ],
+   "max": [
+    16.25,
+    -16.2,
+    42.26
+   ],
+   "size": [
+    4.5,
+    2.5,
+    4.5
+   ],
+   "center": [
+    14,
+    -17.45,
+    40.01
+   ],
+   "group": "bottom"
+  },
+  {
+   "name": "Floor_screw_4",
+   "triangles": 356,
+   "min": [
+    60.75,
+    -18.7,
+    37.76
+   ],
+   "max": [
+    65.25,
+    -16.2,
+    42.26
+   ],
+   "size": [
+    4.5,
+    2.5,
+    4.5
+   ],
+   "center": [
+    63,
+    -17.45,
+    40.01
+   ],
+   "group": "bottom"
+  },
+  {
+   "name": "Cap_K1",
+   "triangles": 252,
+   "min": [
+    -62.99,
+    5.2,
+    -22.84
+   ],
+   "max": [
+    -45.49,
+    8.9,
+    -6.34
+   ],
+   "size": [
+    17.5,
+    3.7,
+    16.5
+   ],
+   "center": [
+    -54.24,
+    7.05,
+    -14.59
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Cap_K2",
+   "triangles": 252,
+   "min": [
+    18.32,
+    5.2,
+    24.16
+   ],
+   "max": [
+    35.82,
+    8.9,
+    40.66
+   ],
+   "size": [
+    17.5,
+    3.7,
+    16.5
+   ],
+   "center": [
+    27.07,
+    7.05,
+    32.41
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Cap_K3",
+   "triangles": 252,
+   "min": [
+    41.91,
+    5.2,
+    24.14
+   ],
+   "max": [
+    59.41,
+    8.9,
+    40.64
+   ],
+   "size": [
+    17.5,
+    3.7,
+    16.5
+   ],
+   "center": [
+    50.66,
+    7.05,
+    32.39
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Knob_E1",
+   "triangles": 4112,
+   "min": [
+    -44.32,
+    9.4,
+    -22.58
+   ],
+   "max": [
+    -28.32,
+    23.8,
+    -6.58
+   ],
+   "size": [
+    16,
+    14.4,
+    15.99
+   ],
+   "center": [
+    -36.32,
+    16.6,
+    -14.58
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Pointer_E1",
+   "triangles": 132,
+   "min": [
+    -36.77,
+    10,
+    -22.7
+   ],
+   "max": [
+    -35.87,
+    23.92,
+    -15.78
+   ],
+   "size": [
+    0.9,
+    13.92,
+    6.92
+   ],
+   "center": [
+    -36.32,
+    16.96,
+    -19.24
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Knob_E2",
+   "triangles": 4112,
+   "min": [
+    25.43,
+    9.4,
+    7.17
+   ],
+   "max": [
+    41.43,
+    23.8,
+    23.17
+   ],
+   "size": [
+    16,
+    14.4,
+    15.99
+   ],
+   "center": [
+    33.43,
+    16.6,
+    15.17
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Pointer_E2",
+   "triangles": 132,
+   "min": [
+    32.98,
+    10,
+    7.05
+   ],
+   "max": [
+    33.88,
+    23.92,
+    13.97
+   ],
+   "size": [
+    0.9,
+    13.92,
+    6.92
+   ],
+   "center": [
+    33.43,
+    16.96,
+    10.51
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Knob_E3",
+   "triangles": 4112,
+   "min": [
+    49.55,
+    9.4,
+    7.17
+   ],
+   "max": [
+    65.55,
+    23.8,
+    23.17
+   ],
+   "size": [
+    16,
+    14.4,
+    15.99
+   ],
+   "center": [
+    57.55,
+    16.6,
+    15.17
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Pointer_E3",
+   "triangles": 132,
+   "min": [
+    57.1,
+    10,
+    7.05
+   ],
+   "max": [
+    58,
+    23.92,
+    13.97
+   ],
+   "size": [
+    0.9,
+    13.92,
+    6.92
+   ],
+   "center": [
+    57.55,
+    16.96,
+    10.51
+   ],
+   "group": "controls"
+  },
+  {
+   "name": "Lid_screw_1",
+   "triangles": 626,
+   "min": [
+    -65.44,
+    7,
+    -40.62
+   ],
+   "max": [
+    -60.74,
+    8.1,
+    -35.92
+   ],
+   "size": [
+    4.7,
+    1.1,
+    4.7
+   ],
+   "center": [
+    -63.09,
+    7.55,
+    -38.27
+   ],
+   "group": "lid_screws"
+  },
+  {
+   "name": "Lid_screw_2",
+   "triangles": 622,
+   "min": [
+    5.77,
+    7,
+    -40.61
+   ],
+   "max": [
+    10.47,
+    8.1,
+    -35.92
+   ],
+   "size": [
+    4.7,
+    1.1,
+    4.7
+   ],
+   "center": [
+    8.12,
+    7.55,
+    -38.26
+   ],
+   "group": "lid_screws"
+  },
+  {
+   "name": "Lid_screw_3",
+   "triangles": 624,
+   "min": [
+    60.65,
+    7,
+    -20.34
+   ],
+   "max": [
+    65.35,
+    8.1,
+    -15.64
+   ],
+   "size": [
+    4.7,
+    1.1,
+    4.7
+   ],
+   "center": [
+    63,
+    7.55,
+    -17.99
+   ],
+   "group": "lid_screws"
+  },
+  {
+   "name": "Lid_screw_4",
+   "triangles": 624,
+   "min": [
+    60.65,
+    7,
+    37.66
+   ],
+   "max": [
+    65.35,
+    8.1,
+    42.36
+   ],
+   "size": [
+    4.7,
+    1.1,
+    4.7
+   ],
+   "center": [
+    63,
+    7.55,
+    40.01
+   ],
+   "group": "lid_screws"
+  },
+  {
+   "name": "Lid_screw_5",
+   "triangles": 626,
+   "min": [
+    -65.44,
+    7,
+    37.67
+   ],
+   "max": [
+    -60.74,
+    8.1,
+    42.37
+   ],
+   "size": [
+    4.7,
+    1.1,
+    4.7
+   ],
+   "center": [
+    -63.09,
+    7.55,
+    40.02
+   ],
+   "group": "lid_screws"
+  },
+  {
+   "name": "Foot_1",
+   "triangles": 356,
+   "min": [
+    -63,
+    -20.2,
+    32
+   ],
+   "max": [
+    -55,
+    -18.4,
+    40
+   ],
+   "size": [
+    8,
+    1.8,
+    8
+   ],
+   "center": [
+    -59,
+    -19.3,
+    36
+   ],
+   "group": "feet"
+  },
+  {
+   "name": "Foot_2",
+   "triangles": 356,
+   "min": [
+    -63,
+    -20.2,
+    -40
+   ],
+   "max": [
+    -55,
+    -18.4,
+    -32
+   ],
+   "size": [
+    8,
+    1.8,
+    8
+   ],
+   "center": [
+    -59,
+    -19.3,
+    -36
+   ],
+   "group": "feet"
+  },
+  {
+   "name": "Foot_3",
+   "triangles": 356,
+   "min": [
+    51.5,
+    -20.2,
+    35.2
+   ],
+   "max": [
+    59.5,
+    -18.4,
+    43.2
+   ],
+   "size": [
+    8,
+    1.8,
+    8
+   ],
+   "center": [
+    55.5,
+    -19.3,
+    39.2
+   ],
+   "group": "feet"
+  },
+  {
+   "name": "Foot_4",
+   "triangles": 356,
+   "min": [
+    51.5,
+    -20.2,
+    -41.5
+   ],
+   "max": [
+    59.5,
+    -18.4,
+    -33.5
+   ],
+   "size": [
+    8,
+    1.8,
+    8
+   ],
+   "center": [
+    55.5,
+    -19.3,
+    -37.5
+   ],
+   "group": "feet"
+  },
+  {
+   "name": "board-shieldxl",
+   "triangles": 28860,
+   "min": [
+    -66.02,
+    -17.16,
+    -49.91
+   ],
+   "max": [
+    69.03,
+    21.2,
+    43.54
+   ],
+   "size": [
+    135.05,
+    38.36,
+    93.45
+   ],
+   "center": [
+    1.51,
+    2.02,
+    -3.19
+   ],
+   "group": "board",
+   "children": [
+    {
+     "name": "PCBs",
+     "triangles": 550,
+     "min": [
+      -66.02,
+      -14.4,
+      -41.49
+     ],
+     "max": [
+      66.5,
+      -0.4,
+      43.54
+     ],
+     "size": [
+      132.52,
+      14,
+      85.03
+     ],
+     "center": [
+      0.24,
+      -7.4,
+      1.02
+     ]
+    },
+    {
+     "name": "Components",
+     "triangles": 28310,
+     "min": [
+      -65.59,
+      -17.16,
+      -49.91
+     ],
+     "max": [
+      69.03,
+      21.2,
+      42.91
+     ],
+     "size": [
+      134.62,
+      38.36,
+      92.82
+     ],
+     "center": [
+      1.72,
+      2.02,
+      -3.5
+     ]
+    }
+   ]
+  }
+ ]
+}

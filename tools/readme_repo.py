@@ -33,6 +33,11 @@ The STL files are also on the release one by one.
 This repository holds the script that builds all of it, the pictures and the reports. The STL, STEP, bgcode
 and FreeCAD files are not in git.
 
+## The website
+
+[alejo-end.github.io/shieldxl-case](https://alejo-end.github.io/shieldxl-case/) shows the case as it goes together.
+Its source is in `site/` (Vite, TypeScript, three.js). `site/tools/build_model.sh` builds its 3D model from the FreeCAD file.
+
 ## Build it yourself
 
 You need FreeCAD 1.1. The paths below are for macOS.

@@ -29,8 +29,10 @@ for v in $VARIANTS; do
   stage="$DIST/$name"
   mkdir -p "$stage"
   n=0
+  # all-parts_plate.stl is only the plate the one plate bgcode was sliced from: it is left out
   for f in "$src"/*.stl "$src"/*.step "$src"/*.bgcode "$src"/*.dxf "$src"/*.svg "$src"/report.json "$src"/view_closed.png "$src"/view_exploded.png; do
     [ -f "$f" ] || continue        # the acrylic lid variant has no window outline
+    [ "$(basename "$f")" = "all-parts_plate.stl" ] && continue
     cp "$f" "$stage/"
     n=$((n + 1))
   done
@@ -49,13 +51,17 @@ for v in $VARIANTS; do
     [ -f "$stage/display-window_acrylic-1mm.dxf" ] && echo "display-window_acrylic-1mm.dxf    the display window, for a laser and 1 mm acrylic"
     echo "*.step                            the same parts for CAD"
     echo "*_COREONE-PETG-fine.bgcode        sliced for the Prusa CORE One HF0.4, Prusament PETG, 0.10 mm layers"
+    echo "all-parts_COREONE-PETG-black.bgcode   every printed part on one plate, the same settings, in black"
     echo
     echo "A rework of the shieldXL case v55 by loopmasta (https://github.com/loopmasta/shieldXL-case)."
     echo "The shieldXL is by okyeron (https://github.com/okyeron/shieldXL)."
     echo "License: GNU General Public License v3, see LICENSE.txt."
   } > "$stage/README.txt"
   ( cd "$DIST" && zip -q -r -X "$name.zip" "$name" )
-  for f in "$src"/*.stl; do cp "$f" "$DIST/stl/${v}_$(basename "$f")"; done
+  for f in "$src"/*.stl; do
+    [ "$(basename "$f")" = "all-parts_plate.stl" ] && continue
+    cp "$f" "$DIST/stl/${v}_$(basename "$f")"
+  done
   rm -rf "$stage"
   echo "$name.zip: $n files, $(du -h "$DIST/$name.zip" | cut -f1 | tr -d ' ')"
 done

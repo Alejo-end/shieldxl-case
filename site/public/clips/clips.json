@@ -1,0 +1,23 @@
+{
+ "fps": 15,
+ "width": 128,
+ "height": 64,
+ "clips": [
+  {
+   "id": "intro",
+   "page": "SPLASH",
+   "file": "intro.png",
+   "frames": 24,
+   "loop_start": 24,
+   "caption": "The opening: four bars rise, one for each track, and the name lands on them."
+  },
+  {
+   "id": "take",
+   "page": "TAKE",
+   "file": "take.png",
+   "frames": 60,
+   "loop_start": 9,
+   "caption": "TAKE records track 2 in real time: the write head lays the take down, the seconds count, the IN meter moves. Then the take closes and its window snaps to it."
+  }
+ ]
+}

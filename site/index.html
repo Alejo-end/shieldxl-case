@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>shieldXL case, a printed case for the norns shieldXL</title>
+    <meta name="description" content="A two part printed case for the shieldXL norns shield on a Raspberry Pi 4, with a travel lid, a slider for the TRS MIDI type and an acrylic window. Free files for the Prusa CORE One." />
+    <meta name="theme-color" content="#08090b" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content="shieldXL case" />
+    <meta property="og:description" content="A two part printed case for the shieldXL norns shield on a Raspberry Pi 4. Free files, untested beta." />
+    <meta property="og:image" content="poster.png" />
+    <link rel="preload" href="model/case.glb" as="fetch" crossorigin />
+  </head>
+  <body>
+    <case-device aria-hidden="true"></case-device>
+    <img class="poster" src="poster.png" alt="" aria-hidden="true" />
+    <four-screen id="screen" hidden></four-screen>
+
+    <main>
+      <section id="stage" aria-label="The shieldXL case">
+        <div class="stage-sticky">
+          <div class="hero-copy">
+            <h1 class="wordmark">shieldXL case</h1>
+            <p class="lede">A printed case for the shieldXL, the norns shield, on a Raspberry Pi 4. Two parts, five screws, and a lid for the road.</p>
+            <p class="cue" aria-hidden="true">Scroll to put it together</p>
+          </div>
+          <p class="note note-device">The Pi and the shield drop straight into the tray. The cover closes over them, and each port hole is split between the two.</p>
+          <p class="note note-on">The screen shows <a href="https://github.com/Alejo-end/four">four</a>, a live sampler for norns.</p>
+        </div>
+      </section>
+
+      <div id="read">
+        <section id="what" aria-labelledby="what-title">
+          <h2 id="what-title">What it is</h2>
+          <p>A snug case for the ShieldXL-M board 20230615 on a Raspberry Pi 4. It is 138 x 92 x 27 mm, the size of the board and little more.</p>
+          <dl class="facts">
+            <div><dt>Two parts</dt><dd>A tray and a cover. The ports are on two walls, so each port hole is split at its axis: the tray has the lower half and the cover has the upper half. The board goes in from above, with nothing to bend.</dd></div>
+            <div><dt>A slider for the MIDI type</dt><dd>The switch for TRS MIDI type A or B sits under the shield. A printed slider in the front wall moves it from outside.</dd></div>
+            <div><dt>A window</dt><dd>A piece of 1 mm acrylic, cut by laser and glued under the lid, protects the display.</dd></div>
+            <div><dt>A travel lid</dt><dd>It presses over the top and covers the knobs and the keys in a bag.</dd></div>
+            <div><dt>Three covers</dt><dd>Square key holes for Choc keycaps, round key holes for printed caps, or a ring that takes the acrylic top panel of the shieldXL kit.</dd></div>
+          </dl>
+        </section>
+
+        <section id="parts" aria-labelledby="parts-title">
+          <h2 id="parts-title">Parts</h2>
+          <h3>To print</h3>
+          <ul class="parts" aria-label="The printed parts">
+            <li><b>Tray</b><span>The Pi and the shield drop straight in.</span></li>
+            <li><b>Cover</b><span>With square or round key holes.</span></li>
+            <li><b>Travel lid</b><span>Covers the knobs and the keys.</span></li>
+            <li><b>Slider</b><span>Print two. One is a spare.</span></li>
+            <li><b>Display rest</b><span>A frame under the display board. It holds the display still.</span></li>
+          </ul>
+          <h3>To buy or cut</h3>
+          <ul class="parts" aria-label="The hardware">
+            <li><b>5 screws</b><span>M2.5 x 16, countersunk. They go through the lid.</span></li>
+            <li><b>6 screws</b><span>M2.5 x 6, socket head. Four in the floor and two on the shield.</span></li>
+            <li><b>4 standoffs</b><span>M2.5 x 11 mm, between the Pi and the shield.</span></li>
+            <li><b>Acrylic</b><span>1 mm, green, 70.7 x 38.0 mm. The outline comes as DXF and SVG.</span></li>
+            <li><b>4 jack nuts</b><span>The nuts of the kit. They clamp the 6.35 mm jacks to the back wall.</span></li>
+          </ul>
+        </section>
+
+        <section id="print" aria-labelledby="print-title">
+          <h2 id="print-title">Print</h2>
+          <p>The files are sliced for the Prusa CORE One with the HF0.4 nozzle, in black Prusament PETG at 0.10 mm layers. There are no supports. PLA is not a good choice, because the Pi gets warm enough to soften it.</p>
+          <ul class="parts times" aria-label="Print times for the square key variant">
+            <li><b>All parts, one plate</b><span>10 h 00 min</span><span>138 g</span></li>
+            <li><b>Tray and cover</b><span>6 h 13 min</span><span>82 g</span></li>
+            <li><b>Travel lid</b><span>3 h 31 min</span><span>53 g</span></li>
+            <li><b>Display rest</b><span>12 min</span><span>2.7 g</span></li>
+            <li><b>Two sliders</b><span>5 min</span><span>0.3 g</span></li>
+          </ul>
+          <p class="fine">The one plate file holds the tray, the cover, the travel lid, the display rest and two sliders. The cover prints with its lid on the bed, so the face you see takes the finish of the print sheet. For any other printer, slice the STL files.</p>
+        </section>
+
+        <section id="assemble" aria-labelledby="assemble-title">
+          <h2 id="assemble-title">Assemble</h2>
+          <ol class="steps">
+            <li>Glue the window into the cover and let the glue set.</li>
+            <li>Lower the Pi and the shield into the tray. The jack noses go into their saddles.</li>
+            <li>Drive the four floor screws. Push the SD card in.</li>
+            <li>Put the display rest on its two pins and lay the display on it.</li>
+            <li>Push the slider in from the front, with its fork around the knob of the switch.</li>
+            <li>Put the cover on and press until it clicks.</li>
+            <li>Drive the five lid screws.</li>
+            <li>Screw the four nuts onto the jacks by hand.</li>
+            <li>Push on the knobs and the keycaps.</li>
+          </ol>
+          <p class="fine">The <a href="https://github.com/Alejo-end/shieldxl-case#readme">README</a> has every step in full, the sizes and what to change if a part is tight.</p>
+        </section>
+
+        <section id="download" aria-labelledby="download-title">
+          <h2 id="download-title">Download</h2>
+          <p>One zip for each cover, with the STL and STEP files, the window outline and the files for the CORE One.</p>
+          <p class="links"><a class="download" href="https://github.com/Alejo-end/shieldxl-case/releases">Download the case files</a></p>
+          <p class="beta">This is an untested beta. Nobody has printed this version yet. Print the tray and the slider first and test the fit.</p>
+          <p class="links"><a href="https://github.com/Alejo-end/shieldxl-case">The source on GitHub</a>, with the FreeCAD script that builds every part.</p>
+        </section>
+
+        <section id="credits" aria-labelledby="credits-title">
+          <h2 id="credits-title">Credits</h2>
+          <dl class="facts">
+            <div><dt>loopmasta</dt><dd>This case is a rework of the <a href="https://github.com/loopmasta/shieldXL-case">shieldXL case</a> by loopmasta, and keeps its outer size and lid layout. Like that case, it is under the GNU General Public License v3.</dd></div>
+            <div><dt>okyeron</dt><dd>The <a href="https://github.com/okyeron/shieldXL">shieldXL</a> is by okyeron. Every board position in the case comes from its KiCad files.</dd></div>
+            <div><dt>monome</dt><dd><a href="https://monome.org/docs/norns/">norns</a> is by monome.</dd></div>
+          </dl>
+          <p class="fine">The case is drawn with a FreeCAD script. The knobs on this page are drawn after the Re'an P670 of the shieldXL parts list. The page uses three.js, GSAP and Lenis, and is set in Hanken Grotesk. It was built with Claude Code.</p>
+          <p class="made">made by <a href="https://github.com/Alejo-end">Alejo-end</a></p>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

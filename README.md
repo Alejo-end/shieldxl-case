@@ -28,6 +28,11 @@ The STL files are also on the release one by one.
 This repository holds the script that builds all of it, the pictures and the reports. The STL, STEP, bgcode
 and FreeCAD files are not in git.
 
+## The website
+
+[alejo-end.github.io/shieldxl-case](https://alejo-end.github.io/shieldxl-case/) shows the case as it goes together.
+Its source is in `site/` (Vite, TypeScript, three.js). `site/tools/build_model.sh` builds its 3D model from the FreeCAD file.
+
 ## Build it yourself
 
 You need FreeCAD 1.1. The paths below are for macOS.
@@ -67,6 +72,7 @@ So each hole is split at its axis. The tray carries the lower half and the cover
 | `.../travel-lid_top-down.stl`, `.../travel-lid.step` | The travel lid. The STL is turned with its top on the bed. |
 | `.../display-window_acrylic-1mm.dxf`, `.svg` | The outline of the display window for the laser, 70.7 x 38.0 mm with 2.85 mm corners. Not in `acrylic-lid/`: there the kit panel covers the display. |
 | `*/*_COREONE-PETG-fine.bgcode` | Sliced for the Prusa CORE One HF0.4 with Prusament PETG, at 0.10 mm layers (see Print). Each variant has `tray-and-cover`, `tray-only`, `cover-only`, `travel-lid`, `display-rest` and `slider-x2`. |
+| `.../all-parts_COREONE-PETG-black.bgcode`, `.../all-parts_plate.stl` | Every printed part on one plate, in black. |
 | `.../report.json` | The levels, the screws, the gaps and the results of the fit checks. |
 | `.../view_*.png` | Pictures. `view_front.png`, `view_slider_in_wall.png`, `view_slider_cut.png` and `view_slider.png` show the slider. `view_display_rest.png` and `view_display_cut.png` show how the display is held. `view_back.png` shows the nuts. |
 | `ref/` | The upstream license, the upstream drawing of the display, and the slicer settings. The jack models go here too (see Sources and license). |
@@ -358,6 +364,16 @@ The slider is the same. The panel covers the display, so there is no window.
 | `travel-lid_COREONE-PETG-fine.bgcode` | 3 h 31 min | 53 g |
 | `display-rest_COREONE-PETG-fine.bgcode` | 12 min | 2.7 g |
 | `slider-x2_COREONE-PETG-fine.bgcode` (two sliders) | 5 min | 0.3 g |
+| `all-parts_COREONE-PETG-black.bgcode` (everything on one plate) | 10 h 00 min | 138 g |
+
+`all-parts_COREONE-PETG-black.bgcode` has tray, cover, travel lid, display rest and two sliders on one plate, 240 x 210 mm on the 250 x 220 mm bed. The filament colour is set to black, for Prusament PETG Jet Black. The settings are the same and there are no supports.
+The travel lid is turned a quarter turn on this plate to fit, so its seam is on a short side. `all-parts_plate.stl` is the plate it was sliced from.
+
+| Variant | Time | Filament |
+|---|---|---|
+| `square-keys/all-parts_COREONE-PETG-black.bgcode` | 10 h 00 min | 138 g |
+| `round-keys/all-parts_COREONE-PETG-black.bgcode` | 10 h 02 min | 139 g |
+| `acrylic-lid/all-parts_COREONE-PETG-black.bgcode` | 8 h 34 min | 115 g |
 
 To slice again after a change:
 

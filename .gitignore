@@ -11,3 +11,6 @@ __pycache__/
 .DS_Store
 *.tmp
 *.log
+site/node_modules/
+site/dist/
+site/tools/work/
