@@ -352,10 +352,10 @@ The slider is the same. The panel covers the display, so there is no window.
 
 | File (square keys) | Time | Filament |
 |---|---|---|
-| `tray-and-cover_COREONE-PETG-fine.bgcode` | 6 h 06 min | 82 g |
-| `tray-only_COREONE-PETG-fine.bgcode` | 3 h 13 min | 43 g |
-| `cover-only_COREONE-PETG-fine.bgcode` | 2 h 52 min | 39 g |
-| `travel-lid_COREONE-PETG-fine.bgcode` | 3 h 00 min | 52 g |
+| `tray-and-cover_COREONE-PETG-fine.bgcode` | 6 h 13 min | 82 g |
+| `tray-only_COREONE-PETG-fine.bgcode` | 3 h 17 min | 43 g |
+| `cover-only_COREONE-PETG-fine.bgcode` | 2 h 55 min | 39 g |
+| `travel-lid_COREONE-PETG-fine.bgcode` | 3 h 31 min | 53 g |
 | `display-rest_COREONE-PETG-fine.bgcode` | 12 min | 2.7 g |
 | `slider-x2_COREONE-PETG-fine.bgcode` (two sliders) | 5 min | 0.3 g |
 

@@ -21,6 +21,17 @@ PARTS = os.environ.get("PARTS", "Tray,Cover,Travel_lid,Slider,Display_rest").spl
 V = App.Vector
 
 
+def points(wire):
+    """The wire as a chain of points, edge by edge. wire.discretize crashes FreeCAD on some sections."""
+    qs = [e.discretize(Number=max(2, int(e.Length / 0.05) + 1)) for e in wire.Edges]
+    lp = qs.pop(0)
+    while qs:                                           # chain the edges by their nearest ends: the order in the wire is not reliable
+        k, rev = min(((k, r) for k in range(len(qs)) for r in (0, 1)), key=lambda kr: (qs[kr[0]][-1 if kr[1] else 0] - lp[-1]).Length)
+        q = qs.pop(k)
+        lp += q[::-1] if rev else q
+    return lp
+
+
 def voxels(mesh):
     bb = mesh.BoundBox
     x0, y0, z0 = bb.XMin - 1, bb.YMin - 1, bb.ZMin - 1
@@ -28,8 +39,12 @@ def voxels(mesh):
     nz = int((bb.ZLength + 2) / RES) + 1
     vox = np.zeros((nz, h, w), bool)
     for k in range(nz):
+        seen = set()
         for wire in mesh.slice(V(0, 0, 1), z0 + (k + 0.5) * RES + 1e-4):
-            lp = wire.discretize(Deflection=0.01)
+            b = wire.BoundBox; key = (round(b.XMin, 2), round(b.XMax, 2), round(b.YMin, 2), round(b.YMax, 2), round(wire.Length, 1))
+            if key in seen: continue                        # a section on the edge of a chamfer can give the same loop twice
+            seen.add(key)
+            lp = points(wire)
             if len(lp) < 3: continue
             im = Image.new("1", (w, h), 0)
             ImageDraw.Draw(im).polygon([((q.x - x0) / RES, (q.y - y0) / RES) for q in lp], fill=1)
@@ -50,6 +65,10 @@ def thin_places(mesh, name):
         m = lab[sl] == i + 1
         vol = float(m.sum()) * RES ** 3
         if vol < MINVOL: continue
+        idx = np.argwhere(m)                                # a section that FreeCAD cuts wrong can fill a hole. Ask the solid itself
+        pts = idx[np.linspace(0, len(idx) - 1, 9).astype(int)] + [sl[0].start, sl[1].start, sl[2].start]
+        inside = sum(mesh.isInside(V(org[0] + (p[2] + 0.5) * RES, org[1] + (p[1] + 0.5) * RES, org[2] + (p[0] + 0.5) * RES), 1e-6, True) for p in pts)
+        if inside < 5: continue
         grow = tuple(slice(max(s.start - 4, 0), s.stop + 4) for s in sl)
         t = 2 * float(d_out[grow][ndimage.binary_dilation(lab[grow] == i + 1, iterations=3) & vox[grow]].max())
         o = {"part": name, "volume_mm3": round(vol, 2), "thickness_about_mm": round(min(t, THIN), 2)}

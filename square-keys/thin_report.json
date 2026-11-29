@@ -2,8 +2,145 @@
  "limit_mm": 0.8,
  "voxel_mm": 0.15,
  "parts": {
+  "Cover": [
+   {
+    "part": "Cover",
+    "volume_mm3": 10.71,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     1.1,
+     4.8
+    ],
+    "x": [
+     -7.0,
+     -1.8
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 10.71,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     1.1,
+     4.8
+    ],
+    "x": [
+     0.8,
+     6.0
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 10.38,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     1.1,
+     4.8
+    ],
+    "x": [
+     -48.0,
+     -42.9
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 10.38,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     1.1,
+     4.8
+    ],
+    "x": [
+     -40.2,
+     -35.1
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 9.37,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     -32.0,
+     -26.8
+    ],
+    "x": [
+     -65.3,
+     -62.2
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 9.37,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     -24.2,
+     -18.9
+    ],
+    "x": [
+     -65.3,
+     -62.2
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 9.37,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     -14.0,
+     -8.8
+    ],
+    "x": [
+     -65.3,
+     -62.2
+    ]
+   },
+   {
+    "part": "Cover",
+    "volume_mm3": 9.37,
+    "thickness_about_mm": 0.6,
+    "z": [
+     22.9,
+     23.5
+    ],
+    "y": [
+     -6.2,
+     -1.0
+    ],
+    "x": [
+     -65.3,
+     -62.2
+    ]
+   }
+  ],
   "Tray": [],
-  "Cover": [],
   "Travel_lid": [],
   "Slider": [],
   "Display_rest": []
