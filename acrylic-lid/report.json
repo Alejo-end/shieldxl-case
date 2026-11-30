@@ -68,7 +68,7 @@
    "screw": "M2.5 x 16",
    "head": "pan or socket head, on the acrylic panel",
    "hole": 2.8,
-   "thread": "2 cut their thread in 2.2 mm holes in the tray columns, 2 go into the Pi standoffs",
+   "thread": "2 cut their thread in holes in the tray columns, 2 go into the Pi standoffs",
    "tip_z": 12.0
   },
   {

@@ -85,7 +85,7 @@
    "screw": "M2.5 x 16",
    "head": "countersunk 90 deg (ISO 14581 or ISO 7046), 0.1 below the lid face",
    "hole": 2.8,
-   "thread": "3 cut their thread in 2.2 mm holes in the tray columns, 2 go into the Pi standoffs",
+   "thread": "3 cut their thread in holes in the tray columns, 2 go into the Pi standoffs",
    "tip_z": 10.9
   },
   {

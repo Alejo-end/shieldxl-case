@@ -1,0 +1,11 @@
+{
+ "limit_mm": 1.0,
+ "voxel_mm": 0.15,
+ "parts": {
+  "Tray": [],
+  "Cover": [],
+  "Travel_lid": [],
+  "Slider": [],
+  "Display_rest": []
+ }
+}

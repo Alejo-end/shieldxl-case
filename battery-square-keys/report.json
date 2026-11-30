@@ -1,0 +1,468 @@
+{
+ "keys": "square",
+ "lid": "printed",
+ "outer": [
+  138.0,
+  92.0,
+  27.0
+ ],
+ "levels": {
+  "floor_top": 2.0,
+  "pi_underside": 4.4,
+  "split": 10.6,
+  "lip_top_and_right_split": 14.0,
+  "shield_underside": 16.8,
+  "shield_top": 18.4,
+  "lid_underside": 25.0,
+  "top": 27.0
+ },
+ "tray": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 35.43,
+  "height": 19.7
+ },
+ "cover": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 31.42,
+  "height": 16.4
+ },
+ "travel_lid": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 42.46
+ },
+ "slider": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 0.109,
+  "size": [
+   11.0,
+   8.62,
+   2.8
+  ],
+  "travel": 1.5,
+  "gap_each_side": {
+   "along_the_track": 0.2,
+   "above_and_below": 0.2,
+   "web_to_grip_and_flange": 0.15
+  }
+ },
+ "acrylic_window": {
+  "thickness": 1.0,
+  "pocket": [
+   71.0,
+   38.3,
+   3.0
+  ],
+  "glue_ledge": 2.0,
+  "lip": 0.8,
+  "gap_each_side": 0.15,
+  "below_lid_face": 0.85,
+  "cut_size": [
+   70.7,
+   38.0,
+   2.85
+  ]
+ },
+ "display_rest": {
+  "valid": true,
+  "solids": 1,
+  "volume_cm3": 2.12,
+  "size": [
+   76.09,
+   47.5,
+   3.8
+  ],
+  "thickness": 3.0
+ },
+ "cuts_that_removed_nothing": [],
+ "screws": [
+  {
+   "place": "lid",
+   "count": 5,
+   "screw": "M2.5 x 16",
+   "head": "countersunk 90 deg (ISO 14581 or ISO 7046), 0.1 below the lid face",
+   "hole": 2.8,
+   "thread": "3 cut their thread in holes in the tray columns, 2 go into the Pi standoffs",
+   "tip_z": 10.9
+  },
+  {
+   "place": "floor",
+   "count": 4,
+   "screw": "M2.5 x 6",
+   "head": "socket head cap, 4.5 x 2.5, 0.1 inside the floor",
+   "hole": 2.8,
+   "pocket": [
+    4.8,
+    2.6
+   ],
+   "thread": "Pi standoffs, 2.8 mm deep",
+   "tip_z": 8.6
+  },
+  {
+   "place": "shield, beside the 40 pin header",
+   "count": 2,
+   "screw": "M2.5 x 6",
+   "head": "pan or socket head, under the lid",
+   "thread": "Pi standoffs"
+  }
+ ],
+ "checks": {
+  "tray_cover_overlap_mm3": 0.0,
+  "travel_lid_overlap_mm3": 0.0,
+  "travel_lid": {
+   "pushed_down_0.3_hits_the_lid_face_mm3": 21.243,
+   "grip_ribs_in_the_case_walls_mm3": 14.37,
+   "rib_press": 0.1
+  },
+  "stack_in_tray_mm3": {},
+  "stack_in_cover_mm3": {},
+  "stack_dropping_into_tray_mm3": {},
+  "cover_coming_down_mm3": {},
+  "slider": {
+   "closed_at_+1_mm3": {},
+   "sliding_in_from_the_front_at_+1_mm3": {},
+   "closed_at_-1_mm3": {},
+   "sliding_in_from_the_front_at_-1_mm3": {},
+   "held_mm3": {
+    "pulled_out_0.4": 3.075,
+    "pushed_in_0.4": 1.062,
+    "lifted_0.4": 1.037,
+    "pressed_down_0.4": 2.74,
+    "past_the_end_0.4": 0.575
+   },
+   "gaps_mm": {
+    "to_cover": 0.15,
+    "to_tray": 0.2,
+    "to_stack": 0.5,
+    "knob_in_slot_each_side": 0.2
+   }
+  },
+  "acrylic_window_overlap_mm3": 0.0,
+  "acrylic_window_gaps_mm": {
+   "to_pocket_wall": 0.15,
+   "to_display": 0.35,
+   "to_cover": 0.05
+  },
+  "gaps_mm": {
+   "jack_thread_to_hole_radial": 0.2,
+   "jack_body_to_back_wall": 0.2,
+   "midi_jack_to_tray": 0.3,
+   "midi_jack_to_cover": 0.3,
+   "pi_board_on_the_bosses": 0.0,
+   "pi_board_to_tray_sideways": 0.3,
+   "pi_usb_c_to_tray": 1.416,
+   "pi_usb_eth_to_tray": 0.209,
+   "pi_usb_eth_to_cover": 0.331,
+   "shield_edge_to_cover_wall": {
+    "left": 0.98,
+    "right": 0.534,
+    "front": 0.46
+   },
+   "cover_posts_to_shield": 0.1,
+   "display_glass_to_lid": 0.2,
+   "encoder_body_to_lid": 0.1,
+   "pin_to_shield_hole_radial": 0.2,
+   "window_to_pocket_wall": 0.15
+  },
+  "snaps_bite_when_cover_lifts_0.5_mm3": 4.68,
+  "cover_stops_board_lifting_0.3_mm3": {
+   "shield_pcb": 24.54,
+   "jack0": 1.715,
+   "jack1": 1.715,
+   "jack2": 1.715,
+   "jack3": 1.715,
+   "enc0": 29.987,
+   "enc1": 30.1,
+   "enc2": 30.128,
+   "oled": 51.767
+  },
+  "display": {
+   "rest_overlap_mm3": 0.0,
+   "rest_to_display_board": 0.0,
+   "peg_in_display_hole_radial": 0.1,
+   "tray_pin_in_rest_radial": 0.1,
+   "cover_to_display_glass_sideways": 0.5,
+   "cover_to_display_board_without_spring_feet": 0.1,
+   "spring_feet_in_board_mm3": 8.192,
+   "spring_preload": 0.4,
+   "display_lifted_0.3_hits_cover_mm3": 51.767
+  },
+  "nuts": {
+   "overlap_with_case_mm3": 0.0,
+   "seat_depth": 1.0,
+   "wall_under_the_nut": 2.79,
+   "nose_past_the_seat": 4.91,
+   "nut_thickness": 4.75,
+   "between_two_nuts_flat_to_flat": 1.78,
+   "nut_to_travel_lid": 1.04,
+   "ring_under_the_nut": 1.85,
+   "thread_in_the_nut": 4.21
+  },
+  "outer_skin": {
+   "named_openings": {
+    "coin slot": 2,
+    "lid screw": 5,
+    "display window": 1,
+    "key": 3,
+    "encoder": 3,
+    "jack nut seat": 1,
+    "PiSugar USB-C": 1,
+    "PiSugar LED": 2,
+    "tap button": 1,
+    "power slider track": 1,
+    "slider track": 1,
+    "LED": 4,
+    "Ethernet and USB": 1,
+    "Pi audio jack": 1,
+    "3.5 mm jack": 2,
+    "SD card": 1,
+    "activate button": 1,
+    "floor screw": 4,
+    "floor vents": 15,
+    "USB-C": 1
+   },
+   "openings_without_a_name": []
+  },
+  "real_jack_models_in_case_mm3": 0.0,
+  "battery": {
+   "sizes": {
+    "battery": [
+     60.0,
+     50.0,
+     5.0
+    ],
+    "battery_box": [
+     -52.55,
+     7.45,
+     -34.55,
+     15.45,
+     2.0,
+     7.0
+    ],
+    "pisugar_parts_face_z": 11.5,
+    "pisugar_pcb": 1.6,
+    "post_top_z": 11.0,
+    "parts_height_allowed": 3.5
+   },
+   "battery_overlap_mm3": {},
+   "battery_gaps_mm": {
+    "tray_besides_the_floor": 0.655,
+    "cover": 10.117,
+    "pisugar": 1.05,
+    "plug": 1.35,
+    "wires": 0.85,
+    "power_slider": 6.088,
+    "rest_of_the_stack": 0.6,
+    "jack_bodies": 1.255,
+    "parts_allowed_PS_COMP_above": 1.0
+   },
+   "battery_on_the_floor_gap": 0.0,
+   "under_the_battery_but_floor_mm3": 0.0,
+   "largest_battery": {
+    "size": [
+     61.5,
+     51.0,
+     5.5
+    ],
+    "bay": [
+     61.7,
+     51.31
+    ],
+    "overlap_mm3": {},
+    "going_in_from_above_mm3": {},
+    "gaps_mm": {
+     "tray_besides_the_floor": 0.1,
+     "pisugar_model": 0.3,
+     "parts_allowed_PS_COMP_above": 0.5,
+     "plug": 0.6,
+     "gpio_wires": 0.1,
+     "jack_bodies": 0.755,
+     "pi_board": 2.3,
+     "rest_of_the_stack": 0.755
+    }
+   },
+   "gpio_wires": {
+    "overlap_mm3": {},
+    "to_pisugar": 0.2,
+    "to_pi_board": 0.4,
+    "to_jack_bodies": 2.31,
+    "room_under_the_pi": 2.4,
+    "length_mm": 119.0
+   },
+   "activate": {
+    "pin_overlap_with_tray_mm3": 0.0,
+    "pin_to_plunger": 0.0,
+    "plunger_x": [
+     -29.11,
+     -27.11
+    ],
+    "plunger_y": [
+     -40.21,
+     -38.21
+    ],
+    "bore_x_y_r": [
+     -28.11,
+     -39.21,
+     0.8
+    ],
+    "tube_to_pisugar": 1.0,
+    "tube_to_power_slider": 1.947,
+    "tube_to_battery_bay_y": 1.01
+   },
+   "pisugar_overlap_mm3": {},
+   "pisugar_gaps_mm": {
+    "tray_besides_its_supports": 0.5,
+    "cover": 2.0,
+    "shield": 1.7,
+    "display_connector": 0.6,
+    "jack_bodies": 1.71,
+    "pi_header": 5.9,
+    "pi_board": 7.582,
+    "pcb_top_to_display_connector": 0.6
+   },
+   "pisugar_on_its_supports_gap": 0.0,
+   "screws_from_above": {
+    "head_to_shield": 0.8,
+    "thread_in_post": 3.0,
+    "thread_in_nut": 1.6,
+    "tip_above_the_bottom_of_its_hole": 1.0
+   },
+   "plug": {
+    "overlap_with_tray_mm3": 0.0,
+    "plug_bottom_z": 3.5,
+    "plug_to_floor": 1.581,
+    "room_under_the_plug_for_the_bend": 2.5
+   },
+   "power_slider": {
+    "closed_at_+1_mm3": {},
+    "knob_in_slot_each_side_at_+1": 0.343,
+    "board_coming_down_at_+1_mm3": {},
+    "closed_at_-1_mm3": {},
+    "knob_in_slot_each_side_at_-1": 0.343,
+    "board_coming_down_at_-1_mm3": {},
+    "held_mm3": {
+     "pulled_out_0.4": 3.4,
+     "pushed_in_0.4": 0.457,
+     "lifted_0.4": 2.42,
+     "pressed_down_0.4": 1.947,
+     "past_the_end_of_the_recess_0.4": 1.176
+    },
+    "gaps_mm": {
+     "to_cover": 0.15,
+     "to_tray": 0.15,
+     "to_switch_body": 0.35,
+     "to_the_rest_of_the_board": 0.3
+    },
+    "prongs_over_the_knob_mm": 0.45,
+    "travel": {
+     "slider_recess": 2.8,
+     "knob": 1.5,
+     "slot": 1.6,
+     "knob_width_model": 0.92
+    },
+    "other_knobs": {
+     "knob_0.92_wide_0.0_past_the_edge_travel_1.2_at_+1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.26,
+      "recess_allows": 1.4
+     },
+     "knob_0.92_wide_0.0_past_the_edge_travel_1.2_at_-1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.26,
+      "recess_allows": 1.4
+     },
+     "knob_0.92_wide_0.0_past_the_edge_travel_2.0_at_+1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.66,
+      "recess_allows": 1.4
+     },
+     "knob_0.92_wide_0.0_past_the_edge_travel_2.0_at_-1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.66,
+      "recess_allows": 1.4
+     },
+     "knob_1.40_wide_0.0_past_the_edge_travel_1.5_at_+1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.65,
+      "recess_allows": 1.4
+     },
+     "knob_1.40_wide_0.0_past_the_edge_travel_1.5_at_-1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 0.45,
+      "slider_from_centre": 0.65,
+      "recess_allows": 1.4
+     },
+     "knob_1.40_wide_2.0_past_the_edge_travel_2.0_at_+1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 2.45,
+      "slider_from_centre": 0.9,
+      "recess_allows": 1.4
+     },
+     "knob_1.40_wide_2.0_past_the_edge_travel_2.0_at_-1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 2.45,
+      "slider_from_centre": 0.9,
+      "recess_allows": 1.4
+     },
+     "knob_1.00_wide_1.0_past_the_edge_travel_1.5_at_+1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 1.45,
+      "slider_from_centre": 0.45,
+      "recess_allows": 1.4
+     },
+     "knob_1.00_wide_1.0_past_the_edge_travel_1.5_at_-1": {
+      "overlap_mm3": 0.0,
+      "prong_on_knob_mm": 1.45,
+      "slider_from_centre": 0.45,
+      "recess_allows": 1.4
+     }
+    }
+   },
+   "usb_c_plug": {
+    "plug": [
+     12.35,
+     6.5
+    ],
+    "corner_radius_the_pi_window_needs": 1.5,
+    "pi_window_overlap_by_corner_radius_mm3": {
+     "1.5": 0.0,
+     "2.0": 0.0,
+     "2.5": 0.0,
+     "3.0": 0.0,
+     "3.2": 0.0
+    },
+    "overlap_in_the_new_window_mm3": 0.0,
+    "gap_in_the_new_window_mm": 0.017,
+    "plug_to_the_rest_mm": 3.65,
+    "receptacle_face_behind_the_outer_face_mm": 4.0
+   },
+   "front_wall_webs_mm": {
+    "USB-C-LED": 1.8,
+    "LED-tap": 1.8,
+    "tap-slider": 7.23,
+    "slider-LED": 1.27
+   },
+   "hole_to_led_x_mm": [
+    1.5,
+    1.0
+   ]
+  }
+ },
+ "corner": {
+  "screw_in_tray_mm3": 6.534,
+  "screw_in_cover_mm3": 0.0,
+  "screw_in_rest_mm3": 0.0,
+  "screw_in_oled_mm3": 0.0,
+  "screw_to_glass": 0.15,
+  "thread_in_column": 5.9,
+  "screw_to_real_glass": 0.15
+ }
+}

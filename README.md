@@ -64,6 +64,7 @@ So each hole is split at its axis. The tray carries the lower half and the cover
 | `square-keys/` | 19 mm square key holes, for Choc keycaps. This is the default. |
 | `round-keys/` | 13 mm round key holes, for the printed caps of the upstream case. |
 | `acrylic-lid/` | The cover is a ring. The acrylic top panel of the shieldXL kit closes it. |
+| `battery-square-keys/` | Square keys, with a PiSugar 2 Plus and a thin LiPo inside (`BATTERY=1`). See "The battery variant". It adds `power-slider.stl` and `.step`, and the build guide pictures `build-guide_1` to `9`. |
 | `.../shieldXL_snug_case.FCStd` | The FreeCAD file: tray, cover, travel lid, slider, window, the board stack and the sheet `Params`. Not in git and not in the release: it holds the jack models. Build it. |
 | `.../tray.stl`, `.../cover_lid-down.stl` | Print files. The cover is already turned with the lid on the bed. |
 | `.../plate_both.stl` | Both parts on one plate. |
@@ -192,7 +193,7 @@ To buy: 5 countersunk screws M2.5 x 16 and 6 screws M2.5 x 6 with a socket head.
 | Cone for the lid screws | 5.7 mm at the face, 90 degrees | The cone of an M2.5 countersunk head is 5.5 mm at its top. It sits 0.1 mm below the face. |
 | Pocket for the floor screws | 4.8 mm wide, 2.6 mm deep | Head 4.5 + 0.3, head 2.5 + 0.1 |
 
-The lid screws are countersunk because of the front right one. It is 2.84 mm from the key hole beside it. A 4.8 mm pocket for a socket head leaves a wall of 0.44 mm there. With the cone, and with the edge of that key hole 0.4 mm in, 0.39 mm of flat lid stays between them, and the wall grows to 1.8 mm at the foot of the cone. So all five lid screws have the same flush head.
+The lid screws are countersunk because of the front right one. It is 2.84 mm from the key hole beside it. A 4.8 mm pocket for a socket head leaves a wall of 0.44 mm there. The cone and a key hole edge 0.4 mm in leave 0.39 mm of flat lid between them. The wall grows to 1.8 mm at the foot of the cone. So all five lid screws have the same flush head.
 
 Checked against the stack:
 
@@ -326,7 +327,7 @@ The metal nut NRJ-NUT-MN (3/8 inch, 32 UNEF, 12.7 mm across flats) is for jacks 
 | Nut to nut, flat to flat | 1.78 |
 
 A 15 mm nut needs 17.4 mm to turn and the jacks are 16.8 mm apart. So the four nuts share one seat, and each nut ends with two flats upright.
-The nut stands 3.75 mm out of the wall. A seat deep enough to hide it would leave no wall.
+The nut stands 3.75 mm out of the wall. A seat deep enough to hide it leaves no wall.
 The hole is split between tray and cover, and the nuts clamp both halves. The cover wall is 3.8 mm thick around the jacks, as the tray wall.
 
 No washer is needed: the nut bears on a ring of wall 1.85 mm wide. A round dress nut is not known for the plastic nose, so the kit nut is the right one.
@@ -375,6 +376,15 @@ The travel lid is turned a quarter turn on this plate to fit, so its seam is on 
 | `round-keys/all-parts_COREONE-PETG-black.bgcode` | 10 h 02 min | 139 g |
 | `acrylic-lid/all-parts_COREONE-PETG-black.bgcode` | 8 h 34 min | 115 g |
 
+The case set has the tray, the cover, the display rest and two sliders on one plate, without the travel lid. Each set is a PrusaSlicer project (`.3mf`) with the settings in it, and the same plate sliced as `.bgcode`. Each part is its own object, in its print turn, with its back wall at the back of the plate.
+
+| File (square keys) | Printer | Time | Filament |
+|---|---|---|---|
+| `case-set_COREONE-PETG-black.3mf`, `.bgcode` | Prusa CORE One HF0.4 | 6 h 28 min | 84 g |
+| `case-set_XL-PETG-black.3mf`, `.bgcode` | Original Prusa XL Input Shaper, 0.4 nozzle, one tool | 7 h 09 min | 84 g |
+
+The XL file uses `ref/prusaslicer_XLIS-0.4_PETG_fine.ini`: "0.15mm STRUCTURAL @XLIS 0.4" and "Prusament PETG @XL" with the same changes as the CORE One file. A multi tool XL prints it with tool 1.
+
 To slice again after a change:
 
 ```sh
@@ -382,6 +392,45 @@ PS="/Applications/Original Prusa Drivers/PrusaSlicer.app/Contents/MacOS/PrusaSli
 "$PS" --load ref/prusaslicer_COREONE-HF0.4_PETG_fine.ini --export-gcode -o square-keys/tray-and-cover_COREONE-PETG-fine.bgcode square-keys/plate_both.stl
 "$PS" --load ref/prusaslicer_COREONE-HF0.4_PETG_fine.ini --duplicate 2 --export-gcode -o square-keys/slider-x2_COREONE-PETG-fine.bgcode square-keys/slider.stl
 ```
+
+## Industrial printing (JLC3DP, MJF nylon)
+
+`JLC=1` builds a set for printing in nylon, in the folder `jlc-square-keys/`. It does not change the other folders.
+The checker of JLC3DP found thin walls on the top face of the FDM cover. In this set every wall is 1.0 mm or more, and 1.2 mm on the lid face.
+
+```sh
+JLC=1 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+OUT=jlc-square-keys THIN=1.0 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd thin_check.py
+```
+
+| Item | FDM set | JLC set |
+|---|---|---|
+| Lid | 2.0 mm | 2.4 mm |
+| Height | 27.0 mm | 27.4 mm. The lid underside stays at 25.0 mm, so the display has the same room. |
+| Bezel over the window pocket | 0.8 mm | 1.2 mm. The pocket is still 1.2 mm deep, for the same 1 mm acrylic. |
+| Lid screws | 5 | 4. There is no screw at the front right: its cone leaves 0.4 mm of lid beside the key hole, and the keycap leaves no room to move the hole. A short screw holds the shield on that standoff. `FR_SCREW=1` puts the lid screw back. |
+| Third key hole | Right edge 0.4 mm in, no chamfer there | Full 19 mm with its chamfer, as the other two |
+| Display springs | Four beams 0.6 mm thick, 14 mm span | Two beams 1.0 mm thick, 30 mm span, 0.4 mm preload. In PA12 that is about 1.4 N and 9 MPa in each beam. |
+| Chamfers on the small ports of the right wall | 0.25 mm | None. The bridge over the USB-C window is 1.14 mm at the face. |
+| Tongue on the right wall | 0.9 mm, in a rebate that leaves 0.9 mm of cover wall | None |
+| Coin slots | 1.2 mm deep, 0.8 mm of wall behind | 1.0 mm deep, 1.0 mm of wall behind |
+| LED holes | 1.2 mm, 0.8 mm of wall round the funnel | 1.5 mm, 1.0 mm of wall |
+| Pi audio tongue | Shoulders 0.94 mm | Shoulders 1.17 mm |
+| Slider gap | 0.20 mm on each side | 0.25 mm |
+| Holes for the thread of the lid screws | 2.2 mm | 2.3 mm |
+
+Screws for the JLC set: 4 countersunk M2.5 x 16 for the lid and 4 M2.5 x 6 with a socket head for the floor. Also 3 M2.5 x 6 on the shield and 4 standoffs M2.5 x 11. The tip of a lid screw is at 11.3 mm, with 5.5 mm of thread.
+
+Files to send: `tray.step`, `cover.step`, `travel-lid.step`, `slider.step`, `display-rest.step`, or the STL files beside them.
+
+Still under 1.0 mm in this set:
+
+- The column of the back middle screw has 0.93 mm of wall on one side of its 2.3 mm hole. It cannot be wider (see the third round).
+- Chamfers and the V of the shadow line end in an edge, as every chamfer does.
+- The snap bumps are 0.5 mm high. They are bumps on a thick lip, not walls.
+
+`thin_check.py` with a limit of 1.0 mm finds nothing in the five parts. It sees walls and fins that stand free, not a thin web between two thick bodies. The checker of JLC3DP can judge differently, so run the files through it again.
+Nobody tested the fits in nylon. MJF parts differ by about 0.2 to 0.3 mm, so the snaps, the slider and the display springs can need a second try.
 
 ## Assemble and open
 
@@ -428,6 +477,10 @@ A run takes about one minute, and the checks and pictures two more. `PICS=fine` 
 | The travel lid is too tight or too loose | `TL_GRIP=0.05` or `TL_GRIP=0.15` |
 | You want no fifth screw | `CORNER=0` |
 | You want no ribs | `RIBS=0` |
+| You want the battery variant | `BATTERY=1` |
+| Your battery is another size | `BATT_L`, `BATT_W`, `BATT_T` (the build stops and says what fits) |
+| Your PiSugar PCB or its parts measure other than 1.6 and 3.5 | `PS_PCB`, `PS_COMP` |
+| The power switch travels another distance | `PSW_TRAVEL` |
 
 ## Checked in the model
 
@@ -473,7 +526,7 @@ Four under the top of the travel lid, 1.6 mm wide and 2.4 mm high. They pass at 
 
 ## Not checked on real parts
 
-- The display. Its size, its holes and its glass come from the upstream placeholder, not from your module. Measure the board (82 x 47.5), the holes (77 x 42.5, 2.5 mm) and how far the glass is from the left and the back edge (3.9 and 4.5 in the model). Parts on the underside of the board can also sit where the rest is: its bars are 4.2 and 3.6 mm wide.
+- The display. Its size, its holes and its glass come from the upstream placeholder, not from your module. Measure the board (82 x 47.5) and the holes (77 x 42.5, 2.5 mm). Also measure the glass to the left and the back edge (3.9 and 4.5 in the model). Parts on the underside of the board can also sit where the rest is: its bars are 4.2 and 3.6 mm wide.
 - The LED holes of the Pi. If a hole is dark, tell me which one and how far off it is.
 - The jack nose. I did not find its thread or its threaded length in a data sheet. The nut has to start on the nose 3.0 mm from the jack body.
 - The switch S1. Its place comes from the KiCad board file and its size from the E-Switch data sheet. I did not see your board. Before you close the case, check that the knob sits in the fork and that the slider moves it to both ends.
@@ -487,7 +540,7 @@ Four under the top of the travel lid, 1.6 mm wide and 2.4 mm high. They pass at 
 - The Pi audio jack. The model says its barrel ends 0.5 mm inside the outer face. If yours is longer, it stands out of the wall.
 - The 1 mm acrylic. Sheets differ by about 0.1 mm. The pocket has 0.15 mm spare in depth.
 - The jack hole. It is 11.3 mm for the 10.87 mm thread of the Neutrik model. I did not measure your jacks.
-- The corner screw. Its shank passes 0.15 mm from the glass of the display by the model, and the hole of the display is 2.5 mm for a 2.5 mm screw. The kit does the same, but look before you drive it.
+- The corner screw. By the model, its shank passes 0.15 mm from the glass of the display. The hole of the display is 2.5 mm for a 2.5 mm screw. The kit does the same, but look before you drive it.
 - The four display springs. Each prints as a bridge 14 mm long. PETG also creeps, so the force gets less with time. If the display rattles later, add the foam pads.
 - The column of the back middle screw. It has about 1 mm of wall beside the hole. Drive that screw with care.
 - How far the USB-C socket stands past the Pi edge. The model says 1.0 mm, and the wall has room for 1.5 mm.
@@ -495,6 +548,274 @@ Four under the top of the travel lid, 1.6 mm wide and 2.4 mm high. They pass at 
 - The acrylic panel. Its holes come from the kit drawing, 19 mm key holes and four 3 mm screw holes. I did not measure your panel.
 - The grip of the travel lid. Its eight ribs press 0.1 mm into the case. If the lid is too tight, file them or set `TL_GRIP=0.05`.
 - The height of your knobs. The travel lid has 17 mm above the lid.
+
+## The battery variant (`battery-square-keys/`)
+
+`BATTERY=1` builds the same case, 138 x 92 x 27.0 mm, with a PiSugar 2 Plus power board and a thin LiPo inside. It writes to `battery-square-keys/` and changes no other folder.
+
+```sh
+BATTERY=1 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+python3 guide_labels.py
+OUT=battery-square-keys PARTS=Tray,Cover,Travel_lid,Slider,Display_rest,Power_slider /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd thin_check.py
+```
+
+Nobody printed or fitted this variant yet.
+
+**Read "The battery: what is safe" before you buy a battery.** The case is ready to print. The battery is the open point: no 5 mm cell that I could find is inside its own ratings on this board without a condition.
+
+**Look at your PiSugar before you print.** Count the slide switches on the edge with the USB-C socket. This case is for the board with one slide switch (ON/OFF), a tap button and an activate button. That is the board in the maker's model and in the first photo of the maker's page. The second photo of the same page shows an older board (print `472215G_Y36-200310`) with a second switch named Turbo and four LEDs on the far edge. On that board the buttons and the switch sit in other places, and this case does not fit it.
+
+### Build guide
+
+Tools: a soldering iron, a multimeter, a driver for your screws, side cutters, a paper clip.
+
+Do the steps in this order. Each picture has numbers, and the list under it says what each number is.
+
+**Before you start.** Set the PiSugar switch to OFF. Do not plug the battery in yet.
+
+**Step 1. Solder the four wires.** Do this on the table, with the battery unplugged. Cut four wires 130 mm long. Solder one end of each to a pad of the PiSugar: VOUT, SDA, SCL, GND. The pads are on the parts side, and each has its name in white print. Lead the wires away toward the long edge with the two rows of holes. Solder the other ends to the solder points of the 40 pin header on the underside of the Pi, as in the drawing. Lay each wire flat on the Pi, pointing to the near long edge of the Pi. Keep each joint under 2.0 mm high: the Pi sits 2.4 mm above the floor.
+
+![The wiring](battery-square-keys/build-guide_9_wiring.png)
+
+**Step 2. Look at the empty tray.** Put the power slider into its recess from above, grip out. Stick two strips of thin double sided tape on the floor of the bay.
+
+![The empty tray](battery-square-keys/build-guide_1_tray.png)
+
+**Step 3. Put the battery in.** The end with the leads goes to the left. Press it onto the tape. Nothing clips it and nothing presses on it. Fold the leads into the room left of the battery.
+
+![The battery](battery-square-keys/build-guide_2_battery.png)
+
+**Step 4. Check the polarity, then plug the battery in.** Sellers wire this plug both ways. Set a multimeter to continuity. Touch the pad GND of the PiSugar and each of the two pins in its battery header: the pin that beeps is minus. The black lead of the battery must go to that pin, and the red lead to the other, which may have a `+` printed beside it. If the leads are the wrong way round, do not plug it in: swap the two contacts in the plug housing. Then hold the PiSugar over the bay, parts side down, and push the plug into the header.
+
+**Step 5. Lay the PiSugar down.** Move the slider and the switch to the same end. Lower the board so that the knob of the switch goes into the fork of the slider, and the pin of the tray goes into the nut at the front left. Lead the four wires out under the back edge of the board, over the battery, to the right. Drive the two M2.5 x 8 screws until they stop. Do not force them.
+
+![Where the wires run](battery-square-keys/build-guide_3_wires.png)
+![The board in the tray](battery-square-keys/build-guide_4_board.png)
+
+**Step 6. Lower the Pi and the shield.** Lay the wires into the lane, one above the other. Lower the stack straight down. The wire ends lie flat on the floor under the Pi. Go on with the normal assembly: floor screws, SD card, cover, lid screws.
+
+![The Pi in the tray](battery-square-keys/build-guide_5_pi.png)
+
+**Step 7. Wake the board.** The power chip sleeps after a battery was plugged in or ran empty. Plug a charger into the USB-C window of the PiSugar. Push a paper clip into the small hole in the underside, about 10 mm deep, until you feel the button. Hold it 2 s. Then slide the power slider to ON.
+
+![The front wall](battery-square-keys/build-guide_6_front.png)
+![The underside](battery-square-keys/build-guide_7_bottom.png)
+
+**Step 8. Test before you trust it.** Run `i2cdetect -y 1` on the norns. You must see 32, 48 and 75. Then do the two tests in "The battery: what is safe".
+
+The stack, cut through the middle of the bay:
+
+![A cut through the battery bay](battery-square-keys/build-guide_8_cut.png)
+
+### Shopping list
+
+| Part | Number | Note |
+|---|---|---|
+| PiSugar 2 Plus, the board alone or the kit | 1 | The kit has a 5000 mAh battery, 10 x 55 x 67 mm (maker's page). That battery does not fit this case. Maker's shop: <https://www.pisugar.com/products/pisugar2-plus-5000-mah-raspberry-pi-ups>, 45.99 USD on 2026-11-30 |
+| Battery | 1 | See the next section |
+| Screw M2.5 x 8, button head (ISO 7380) or pan head, head 1.3 mm high or less | 2 | For the PiSugar. The four screws in the PiSugar kit are M2.5 (maker's page). I could not find their length |
+| Silicone wire 24 AWG, red and black | 150 mm each | VOUT and GND |
+| Silicone wire 28 or 30 AWG, two colours | 150 mm each | SDA and SCL |
+| Double sided tape, 0.2 mm or thinner | 2 strips of 10 x 50 mm | Under the battery |
+| Heat shrink tube 1.5 mm | 4 pieces of 5 mm | Only if you join wires. The joints on the pads and pins need none |
+| Paper clip, 1.0 mm wire | 1 | For the tap button and the activate button |
+
+### The battery: what is safe
+
+The board is made for a 5000 mAh pack. A 5 mm cell that fits this case has about 2000 mAh. Two numbers decide if a cell is safe: the current the charger puts in, and the current the load takes out.
+
+**The charger.** The power chip is an Injoinic IP5312 (maker's page). Its data sheet (V1.0, page 6, row "充电电流 ICHRG") gives the charge current at the battery for a 5 V input: 2.1 A typical, 2.3 A maximum. Page 7 says the same in words: at a 5 V input the charge current is set to 2 A. The data sheet names no pin and no resistor that sets it lower, and the PiSugar software has no setting for it. The chip lowers the current when the charger cannot give more (page 7: it "adapts to adapters of different load capability").
+
+**The load.** A norns on a Pi 4 takes roughly 5 to 6 W. That figure is an estimate, not a measurement of your unit. The battery current is I = P / (efficiency x cell voltage). The data sheet says "up to 96 %". I use 87 %, an assumption on the safe side.
+
+| Output | Cell at 3.7 V | Cell at 3.3 V | Cell at 3.0 V (the chip's lowest) |
+|---|---|---|---|
+| 5 W | 1.55 A | 1.74 A | 1.92 A |
+| 6 W | 1.86 A | 2.09 A | 2.30 A |
+| 15.5 W, the board's limit of 5 V 3.1 A (data sheet page 6) | 4.82 A | 5.40 A | 5.94 A |
+
+USB devices on the Pi add to this: a device that takes 0.5 A at 5 V adds 2.5 W, about 0.8 A at the cell.
+
+**What the cells are rated for.** Every value below is from the page or data sheet named. "Not stated" means the page does not say.
+
+| Cell | Stated size | Fits the bay (61.5 x 51.0 x 5.5 max) | Max discharge | Max charge | Protection board | Plug | Verdict |
+|---|---|---|---|---|---|---|---|
+| ampul.eu AM9159, "Li-Pol battery 2000mAh, 3.7V, 505060", about 9 EUR, <https://www.ampul.eu/en/battery/4394-li-pol-battery-2000mah-37v-505060> | "60x50x5.0mm". Largest size not stated | Yes, if the real cell is 61.5 long or less | "1C", so 2.0 A | Not stated | "Integrated protection chip" | Not stated | Discharge at its limit at 6 W. Charge unknown. Ask the seller for the largest size, the charge current and the plug |
+| Electrokit, Akyga LP503759, 1350 mAh, 142 SEK, <https://www.electrokit.com/en/battery-lipo-3.7v-1350mah-bec> | With protection board: "61.5mm Max, 38mm Max, 5.5mm Max" (data sheet page 3) | Yes | 1C, 1.35 A | 1C, 1.35 A | Yes | JST RCY (BEC), not PH 2.0 | Too small: the load and the charger both exceed it |
+| YDL 505060, 1600 mAh, <https://ydlbattery.com/products/3-7v-1600mah-505060-lithium-polymer-ion-battery> | Pack "Height max. 62mm" | No, 0.5 too long | 0.8 A (0.5C) | 0.8 A | Yes, trips at 5 to 9 A | JST PHR-2, pin 1 red + | No |
+| DNK505060, 2000 mAh, <https://www.dnkpower.com/products/3-7v-505060-2000mah-lithium-polymer-battery/> | "5*50*62mm" | No, 0.5 too long | 1C | Standard 0.2C. Max not stated | Yes | Not stated | No. A maker's page, no shop |
+| Berrybase, PKCELL LP785060, 2500 mAh, 7.70 EUR, not in stock on 2026-11-30, <https://www.berrybase.de/en/lp-785060-lithium-polymer-lipo-battery-3.7v-2500mah-with-2-pin-jst-connector> | "approx. 60.5 x 50.0 x 7.8 mm" | Length and width yes. Too thick by 2.3 mm | "3C=7500mA" | "1C=2500mA" | Yes | "JST PH 2.0", cable 8 cm | The only cell found that is inside its ratings on this board. It needs a taller case |
+
+I found no shop that sells a 5 mm cell of this size rated for 2C. One maker lists one (Padre PD505060H10, 1500 mAh, "10C", <https://www.pdbattery.com/high-rate-rc-lipo-battery-cell-list.html>), as a bare cell with no charge rating, no protection board and no plug. Shops that I could not open: RobotShop EU, Exp-Tech, TME, Botland, Conrad, Kiwi Electronics, Ropla.
+
+**The plain answer.** A 5 mm cell in this case works under these conditions, and only then:
+
+1. The cell is a 505060 with 2000 mAh, a protection board, "1C" or more for discharge, and a real length of 61.5 mm or less.
+2. You charge it from a small charger: 5 V and 1 A at most (5 W). Then the charge current is 5 W x 0.97 / 3.7 V = 1.3 A at most, 0.65C. A stronger charger gives 2.1 to 2.3 A, which is over 1C for this cell. This rule leans on the chip's own current limit for weak chargers, and I did not test it. Measure it once: install the PiSugar software and read `get battery_i` while it charges.
+3. You do not power hungry USB devices from the norns while it runs on the battery. At 6 W the cell is already at 0.93C to 1.15C.
+
+The clean fix is a thicker cell: the PKCELL LP785060 above, 2500 mAh, 7.8 mm. With 0.5 mm for its real size, the parts face of the PiSugar must be at 2.0 + 8.3 + 0.5 + 3.5 = 14.3 mm instead of 11.5 mm. The shield, the Pi and every port go up with it. That is a case of about 30 mm instead of 27.0 mm. This build does not do that. If the PiSugar measures 1.0 mm thick with parts 3.2 mm high, as in the maker's model, about 29 mm is enough.
+
+The chip's data sheet lists input, output, chip temperature and battery temperature protection (page 1). It lists no cut off for a deeply discharged cell and no current limit at the cell. Buy a cell with a protection board.
+
+The maker says of other batteries: "you can replace it with a larger single lithium battery on your own" and "Polarity: Please check the polarity markings on the PiSugar board" (<https://docs.pisugar.com/docs/product-wiki/battery/custom-battery>). The safety page says a battery that is not the original voids the warranty.
+
+**Two tests before you close the case.**
+
+- Charge once with your hand on the battery. It may get lukewarm. If it gets hot or swells, unplug it and do not use it.
+- Plug the charger in while the norns runs. The chip's data sheet says it cannot charge and feed the output at once (page 7: "不支持同充同放"). The maker's table says the PiSugar 2 keeps working (<https://github.com/PiSugar/PiSugar/wiki>, "Use while charging: Support"). I could not settle which is true for this board. If the norns restarts when you plug the charger in, shut it down first each time.
+
+**Run time, estimated.** Capacity x 3.7 V x 0.87 / load. 2000 mAh: 6.4 Wh usable, so 64 min at 6 W and 77 min at 5 W. 1350 mAh: 43 to 52 min. A new cell at room temperature. Not measured.
+
+### Power, switch and buttons
+
+- ON: slide the power slider toward the USB-C window. The norns boots. OFF: SYSTEM > SLEEP on the norns first, wait for the screen to go dark, then slide away from the window. The direction is from the print on the board in the maker's photo: check it on your board.
+- The maker's table says the PiSugar 2 has no button to turn on. The switch is the only way.
+- Charging: only through the USB-C window of the PiSugar. Never plug a supply into the Pi's own USB-C while the PiSugar is connected: two supplies would feed the 5 V pins.
+- Activate: after the battery ran empty or was unplugged, the chip needs the activate button, with the charger plugged in (maker's page: "Plugin the USB Charging Port and click the circle button"). A 1.6 mm hole in the underside leads a paper clip to it through a printed tube.
+- Tap button: a pin hole in the front wall. It does nothing without the PiSugar software.
+- The micro USB socket of the PiSugar stays closed.
+- The PiSugar software (`pisugar-power-manager`, model "PiSugar2 Pro") is optional. Nobody ran it on a norns that I know of. The maker warns: "Writing unexpected data into this two address will cause damage."
+
+### I2C: no clash
+
+| Device | Address | Source |
+|---|---|---|
+| PiSugar power chip IP5312 | 0x75 | Maker's page. The chip's data sheet, page 14: write 0xEA, read 0xEB, which is 0x75 in 7 bits |
+| PiSugar clock SD3078 | 0x32 | Maker's page |
+| shieldXL codec CS4270 | 0x48 | `monome-snd-4270-overlay.dts` in monome/linux, branch `norns-5.10.y`: `cs4270@48`, `reg = <0x48>` |
+
+In the KiCad board file of the shield, the nets SDA and SCL reach two parts only: the Pi header X1 (pads 3 and 5) and the codec U1 (pads 9 and 10). The display is on SPI. So bus 1 holds 0x32, 0x48 and 0x75, and nothing is twice.
+
+### Wiring: why under the Pi
+
+The four wires go to the solder points of the Pi's own header: VOUT to pins 2 and 4, GND to 6, SDA to 3, SCL to 5. These are the pins the PiSugar's pogo pins press on in its normal use: the maker's model has pogo pins at pins 2, 3, 4, 5, 6 and 39, and the shield's KiCad file has +5V on pins 2 and 4, GND on 6 and 39, SDA on 3, SCL on 5.
+
+The shield has no pads or header for 5 V, GND, SDA and SCL. In its KiCad file the only places are the solder joints of the 40 pin header itself, on top of the shield, under the display board. You can solder there instead of on the Pi (the same pin numbers, and the Pi stays as it is). Then the wires must come up through the slot of the display cable. I did not draw or check that route: the wires would share the slot with the cable.
+
+Wire: 24 AWG copper is 0.511 mm across (the AWG rule: 0.127 mm x 92^(12/39)), 0.205 mm2. With 1.72e-8 Ohm m for copper that is 84 mOhm per metre. Out and back, 2 x 130 mm is 22 mOhm: 26 mV lost at 1.2 A (6 W), 68 mV at 3.1 A.
+
+### The layout
+
+The bay left of the Pi is free under the shield. The PiSugar lies in it with its parts side down, on three supports. The battery lies on the floor under it.
+
+Why parts side down: the battery header is a top entry JST PH header, 6.2 mm high in the maker's model. With the plug in it is about 8.0 mm (JST PH catalogue: the through hole version is "8.0mm in height after mounting"; the surface mount version is not given, so this is an estimate with 0.5 either way). Parts side up, the shield is in the way. Parts side down, the plug hangs beside the battery, and a pocket 1.0 mm deep in the floor leaves 2.5 mm under it for the leads to turn.
+
+| Level | mm | Why |
+|---|---|---|
+| Floor top, battery underside | 2.0 | |
+| Battery top | 7.0 | 5.0 mm cell. The largest, 5.5 mm: 7.5 |
+| Lowest part of the PiSugar allowed over the battery | 8.0 | 3.5 under the parts face. The maker's model has 3.2 there (the USB-C socket) |
+| Support tops | 11.0 | |
+| PiSugar parts face | 11.5 | The board rests on the collars of its nuts, 0.5 high |
+| PiSugar PCB top | 13.1 | With a 1.6 mm board. 0.6 under the display connector of the shield (13.7) |
+| Shield underside | 16.8 | |
+
+### Sizes, and what to measure
+
+[N] is measured in the maker's model `ref/pisugar2pro.step` (PiSugar repository, GPL v3). [E] is an estimate, with the range the case accepts.
+
+| Thing | Value | Source | The case accepts |
+|---|---|---|---|
+| PCB outline | 65.0 x 56.0, corners 3.0 | [N], and the maker's page: "65mmX56mm" | |
+| PCB thickness | 1.0 in the model, 1.6 drawn | [E] | 1.0 to 1.6 |
+| Corner holes | 58.01 x 49.04 apart, nuts with a 2.0 bore and a 4.0 collar that stands 0.5 out of the parts face | [N] | |
+| Tallest part over the battery | 3.2, the USB-C socket. Inductors 3.0, pogo pin bodies 2.8 | [N] | Up to 3.5 with a 5.5 mm battery |
+| Battery header | 6.22 high, 5.4 x 8.0 | [N] | Plug in: 8.0 [E], up to 8.5 |
+| USB-C socket | 8.8 wide, centre 21.1 from the board centre, 3.2 high, 1.0 past the edge | [N] | Window 13.0 x 6.6 |
+| Power switch | Body 6.7 x 2.2 x 1.5, its centre 6.03 from the board centre. Knob 0.92 wide, 1.13 high, 0.8 long. It ends at the board edge | [N] | Knob 0.9 to 1.4 wide, flush with the edge or up to 2.2 past it |
+| Switch travel | 1.5 | [E]. The model has one knob position only | 1.2 to 2.0 |
+| Tap button | Plunger 2.12 wide, 0.3 past the edge, centre 7.9 from the board centre | [N] | Pin hole 1.2 |
+| Activate button | Plunger 2.0 across, centre 1.11 from the board centre and 1.79 from the edge, tip 1.6 under the parts face | [N] | Bore 1.6, pin 1.0 |
+| Two edge LEDs | About 13 from the board centre on each side | [E], from the maker's photo, 1 mm either way | A glow in a pin hole |
+| Pads VOUT, SDA, SCL, GND | Near the header holes, at the end with the battery header | [E], from the maker's photo, 3 mm either way | The wires are cut to fit |
+| Second switch (Turbo) | None in the model | [N]. Older boards have one | One switch only |
+
+Measure with calipers when the board is there: the PCB thickness, the tallest part, the knob (width, length past the board edge, travel). If one is outside the range, set `PS_PCB`, `PS_COMP`, `PSW_SLOT` or `PSW_RUN` and build again. The slider alone is a 5 minute print.
+
+### The battery bay
+
+The bay is 61.7 x 51.3 mm between its ribs and stops. It takes a battery of 61.5 x 51.0 x 5.5 mm at most. That is the real outer size, with the protection board and its wrap, but without the leads. The tape under it counts in the 5.5 mm.
+
+- The battery lies on the floor, on tape. A rib in front, a rib behind and four low stops keep it in place. Nothing clips it and nothing presses on it: a pouch cell must not be squeezed.
+- The PiSugar is 1.0 mm above a 5.0 mm battery and 0.5 mm above a 5.5 mm one, with parts 3.5 mm high.
+- The leads of the battery fold into the room left of it, about 12 mm wide, under the edge of the board.
+
+### What holds what
+
+- The PiSugar rests on three supports at its corner holes. The front left one has a pin in the bore of the board's nut. The back left and front right ones take a screw from above: M2.5 x 8, through the board's own nut, into a 2.2 mm hole in the support. The back right corner has no support: the battery is under it.
+- The front column of the shield is gone in this variant: the USB-C window is where it stood. The shield rests on the other four columns and the Pi standoffs.
+- The power slider runs in a recess of the tray wall, and the cover closes it from above. Its fork is 1.6 mm wide and 2.6 mm deep, so a wider or longer knob still goes in. The recess is 2.8 mm longer than the grip: the switch stops the slider, as it stops a finger.
+
+### The front wall and the underside
+
+| Opening | What it does |
+|---|---|
+| USB-C window | The same window as the Pi's: 13.0 x 6.6 mm, 2.0 corners, 0.4 chamfer. The PiSugar charges through it. |
+| Pin hole, tap button | 1.2 mm, on the split line. A paper clip presses the side button. |
+| Two LED pin holes | 1.2 mm, on the split line, with a funnel inside. You see a glow. |
+| Power slider | Grip, fin, neck and flange as the TRS slider. |
+| Activate hole, underside | 1.6 mm, with a guide tube inside that ends 1.0 mm under the button. |
+
+The front left snap moved to the corner, and the front coin slot moved right of the power slider (x 0.8 to 9.8).
+
+### Print (battery variant)
+
+The same settings as the other variants (`ref/prusaslicer_COREONE-HF0.4_PETG_fine.ini`), no supports. PrusaSlicer 2.9.4 gave no warning for any file. Tray: floor on the bed. Cover: lid on the bed. Power slider: underside on the bed, the fork stands on the bed.
+
+| File in `battery-square-keys/` | Time | Filament |
+|---|---|---|
+| `case-set_COREONE-PETG-black.3mf`, `.bgcode`: tray, cover, display rest, two sliders, two power sliders, in black | 6 h 43 min | 84.7 g |
+| `tray-and-cover_COREONE-PETG-fine.bgcode` | 6 h 25 min | 81.5 g |
+| `tray-only_COREONE-PETG-fine.bgcode` | 3 h 29 min | 42.9 g |
+| `cover-only_COREONE-PETG-fine.bgcode` | 2 h 55 min | 38.7 g |
+| `travel-lid_COREONE-PETG-fine.bgcode` | 3 h 31 min | 53.3 g |
+| `display-rest_COREONE-PETG-fine.bgcode` | 12 min | 2.7 g |
+| `slider-x2_COREONE-PETG-fine.bgcode` (two sliders) | 5 min | 0.3 g |
+| `power-slider-x2_COREONE-PETG-fine.bgcode` (two power sliders) | 5 min | 0.3 g |
+
+The project file has each part as its own object, in its print turn, with the back wall at the back of the plate. The second slider of each kind is a spare.
+
+### Checked in the model (battery variant)
+
+All the checks of the square key case run on this variant too and pass: no overlap closed, the stack and the cover come down clear, the real jack models clear, the outer skin has no opening without a name. The new parts are in the stack: battery, PiSugar (the maker's model), plug and leads, the four wires as one bundle, and the two board screws.
+
+| Check | Result |
+|---|---|
+| Battery 60 x 50 x 5.0: overlap with anything | none |
+| Battery 60 x 50 x 5.0: gap to the tray (not the floor), the PiSugar, the plug, the wire bundle | 0.65, 1.05, 1.35, 0.6 mm |
+| Largest battery 61.5 x 51.0 x 5.5: overlap with anything, lying in the bay or on its way down from above | none |
+| Largest battery: gap to the tray, the plug, the jack bodies, the Pi board | 0.1, 0.6, 0.75, 2.3 mm |
+| Largest battery: beside the battery header of the maker's model, under parts 3.5 mm high | 0.3, 0.5 mm |
+| Battery: under it | only the floor |
+| PiSugar: overlap with anything | none |
+| PiSugar: gap to the tray beside its supports, the cover, the shield | 0.5, 2.0, 1.7 mm |
+| PiSugar: gap to the display connector of the shield, the jack bodies, the Pi header | 0.6, 1.7, 5.9 mm |
+| Board screws: head to shield, thread in the support, in the nut | 0.8, 3.0, 1.6 mm |
+| Battery plug: bottom, room for the leads to turn | z 3.5, 2.5 mm |
+| The four wires as one bundle (3.4 x 3.2 under the board, 1.7 x 6.8 in the lane, 1.8 high under the Pi): overlap | none. 0.2 to the PiSugar, 0.4 to the Pi board, 0.1 over the largest battery. Length of the route 119 mm |
+| Activate button: a 1.0 mm pin in the bore | meets the plunger (2.0 across) at its centre. The tube is 1.0 from the board and 1.9 from the power slider |
+| Power slider at each end of a 1.5 travel | no overlap. Knob in the slot with 0.34 each side |
+| Power slider: the board comes down onto it | the knob goes into the fork with no hit |
+| Power slider: pulled out, pushed in, lifted, pressed down, past the end of its recess, each by 0.4 | each one bites |
+| Power slider: gap to the cover, the tray, the switch body, the rest of the board | 0.15, 0.15, 0.35, 0.3 mm |
+| Power slider with other knobs: 0.92 wide with 1.2 and 2.0 travel, 1.4 wide, 1.4 wide and 2.0 past the board edge, 1.0 wide and 1.0 past the edge | no overlap in any. The slider moves 0.26 to 0.9 from its centre, and the recess allows 1.4 |
+| Power slider: prongs over a knob that ends at the board edge | 0.45 mm. Over a knob that stands 1.0 past the edge: 1.45 mm |
+| USB-C plug 12.35 x 6.5 mm with 1.5 corners, the largest the Pi's window takes | fits the new window, 0.02 mm at the tightest. Its receptacle is 4.0 mm behind the outer face |
+| Webs on the front wall at the outer face | 1.27 mm or more between openings |
+| Outer skin | every opening has a name. The new one is the activate hole |
+| `thin_check.py`, limit 0.8 | tray, power slider, slider, display rest, travel lid: nothing. Cover: the eight halves of the four display springs, 0.6 thick, as in the square key case |
+
+### Not checked on real parts (battery variant)
+
+- Everything marked [E] in "Sizes, and what to measure".
+- The battery: see "The battery: what is safe". No cell was bought or measured.
+- The polarity of the battery header. The maker gives no drawing. Read the `+` on the board.
+- Charging while the norns runs, and the charge current with your charger.
+- Noise of the boost converter on the audio outputs. It switches at 375 kHz (data sheet page 6), above the audio band, but listen with the battery and with USB power.
+- The paper clip on the activate button through the tube.
+- The two M2.5 x 8 screws: the head height 1.3 mm is the value of the first design. I did not open the standard. There is 0.8 mm between head and shield.
+- The wires under the Pi: 2.4 mm of room. The height of your solder joints decides.
 
 ## Sources and license
 
