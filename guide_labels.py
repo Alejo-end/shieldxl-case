@@ -8,6 +8,13 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, os.environ.get("OUT", "battery-square-keys"))
 A = json.load(open(os.path.join(OUT, "guide_anchors.json")))
+B = json.load(open(os.path.join(OUT, "report.json")))["checks"]["battery"]   # the sizes in the texts come from the build
+SZ, GW, BIG = B["sizes"], B["gpio_wires"], B["largest_battery"]
+FRONT = GW.get("route") == "front"                          # the 785060 bay: no lane, the wires go down in front of the battery
+FACE, PCB, BAT = SZ["pisugar_parts_face_z"], SZ["pisugar_pcb"], SZ["battery"]
+ZSB = FACE + PCB + B["pisugar_gaps_mm"]["pcb_top_to_display_connector"] + 3.1   # the shield underside: the connector is 3.1 high
+JOINT = GW["room_under_the_pi"] - 0.4                       # a solder joint under the Pi keeps 0.4 to the floor
+CUT = int(-(-(GW["length_mm"] + 10) // 10) * 10)            # the length of the route and 10 for the ends, up to the next 10 mm
 
 
 def font(size, bold=False):
@@ -25,7 +32,7 @@ RED = (200, 30, 30)
 # file, title, [(anchor, text)]
 PAGES = [
     ("guide_1_tray.png", "1  The empty tray", [
-        ("bay", "Battery bay, 61.7 x 51.3 mm. Stick two strips of thin double sided tape on the floor here."),
+        ("bay", "Battery bay, %.1f x %.1f mm. Stick two strips of thin double sided tape on the floor here." % tuple(BIG["bay"])),
         ("pin", "Support with a pin. It goes into the nut of the board."),
         ("screw_a", "Support with a 2.2 mm hole, for an M2.5 x 8 screw."),
         ("screw_b", "The second support with a hole."),
@@ -33,20 +40,20 @@ PAGES = [
         ("tube", "Guide tube. A paper clip from below presses the activate button through it."),
         ("slider", "Power slider. Put it in from above, grip to the outside."),
         ("stop_l", "Low stops on the left of the battery."),
-        ("stop_r", "Low stops on the right. The wires pass over them."),
+        ("stop_r", "Low stops on the right, under the edge of the Pi." if FRONT else "Low stops on the right. The wires pass over them."),
         ("usbc", "USB-C window, for the charger."),
-        ("lane", "Wire lane, between the battery and the Pi."),
+        ("lane", "Wire corner, in front of the battery. The wires go down here." if FRONT else "Wire lane, between the battery and the Pi."),
     ]),
     ("guide_2_battery.png", "2  The battery", [
         ("battery", "Battery, flat on the tape. The end with the leads is on the left."),
         ("leads", "The two leads come up here, under the header of the board."),
         ("left", "Fold the rest of the leads into this room, left of the battery."),
-        ("lane", "Keep the lane free."),
+        ("lane", "Keep this corner free." if FRONT else "Keep the lane free."),
     ]),
     ("guide_3_wires.png", "3  The four wires (the board is not drawn)", [
         ("pads", "Here the wires start, at the pads VOUT, SDA, SCL, GND on the parts side of the board."),
         ("strip", "They run under the back edge of the board, over the battery."),
-        ("lane", "Then down the lane, one above the other."),
+        ("lane", "Then over the right end of the battery to the front, and down in front of it." if FRONT else "Then down the lane, one above the other."),
         ("pins", "They end flat on the floor, under the Pi, at its pins 2, 3, 4, 5 and 6."),
     ]),
     ("guide_4_board.png", "4  The PiSugar, parts side down", [
@@ -56,7 +63,7 @@ PAGES = [
         ("screw_b", "The second M2.5 x 8 screw."),
         ("nohole", "No screw here. The battery is under this corner."),
         ("knob", "The knob of the power switch is in the fork of the slider."),
-        ("lane", "The wires in the lane."),
+        ("lane", "The wires over the right end of the battery." if FRONT else "The wires in the lane."),
         ("pins", "The wire ends, soldered to the Pi before the Pi goes in."),
     ]),
     ("guide_5_pi.png", "5  The Pi and the shield go in (the shield is not drawn)", [
@@ -64,7 +71,7 @@ PAGES = [
         ("header", "The 40 pin header to the shield."),
         ("board", "The PiSugar, under the shield."),
         ("jacks", "The 6.35 mm jacks of the shield."),
-        ("lane", "The wires in the lane."),
+        ("lane", "The wires over the right end of the battery." if FRONT else "The wires in the lane."),
     ]),
     ("guide_6_front.png", "6  The front wall, closed", [
         ("usbc", "USB-C: charge here. Never plug a supply into the Pi's own USB-C."),
@@ -76,7 +83,7 @@ PAGES = [
         ("off", "Slide to this side: OFF."),
     ]),
     ("guide_7_bottom.png", "7  The underside", [
-        ("act", "Activate: with the charger plugged in, press 2 s with a paper clip, 10 mm deep."),
+        ("act", "Activate: with the charger plugged in, press 2 s with a paper clip, %d mm deep." % round(FACE - 1.6)),
         ("usbc", "The USB-C window of the PiSugar."),
         ("foot", "Recess for a stick-on foot."),
         ("screw", "Floor screw of the Pi."),
@@ -84,13 +91,13 @@ PAGES = [
     ("guide_8_cut.png", "8  A cut through the battery bay, seen from the right", [
         ("lid", "Lid, 2.0"),
         ("display", "Display board"),
-        ("shield", "Shield, underside at 16.8"),
-        ("fpc", "Display connector of the shield, down to 13.7"),
-        ("pcb", "PiSugar board: parts face at 11.5, top at 13.1 (drawn 1.6 thick)"),
+        ("shield", "Shield, underside at %.1f" % ZSB),
+        ("fpc", "Display connector of the shield, down to %.1f" % (ZSB - 3.1)),
+        ("pcb", "PiSugar board: parts face at %.1f, top at %.1f (drawn %.1f thick)" % (FACE, FACE + PCB, PCB)),
         ("act", "Activate button, on the parts face"),
         ("wires", "The four wires, under the back edge of the board"),
-        ("gap", "Room for the parts of the board: 3.5. Free over a 5.0 battery: 1.0"),
-        ("battery", "Battery: 2.0 to 7.0 (5.0 thick). The largest is 5.5"),
+        ("gap", "Room for the parts of the board: %.1f. Free over a %.1f battery: %.1f" % (SZ["parts_height_allowed"], BAT[2], B["battery_gaps_mm"]["parts_allowed_PS_COMP_above"])),
+        ("battery", "Battery: %.1f to %.1f (%.1f thick). The largest is %.1f" % (SZ["battery_box"][4], SZ["battery_box"][5], BAT[2], BIG["size"][2])),
         ("tube", "Guide tube"),
         ("bore", "1.6 mm bore for the paper clip"),
         ("jack", "6.35 mm jack"),
@@ -236,7 +243,7 @@ def wiring():
         d.text((130, y), text, fill=INK, font=F); y += 44
     for text in ("The four pads are round and bare, each with its name in white print. Their place here is from the maker's photo.",
                  "Pin 1 (3.3 V) stays free. Nothing else is connected.",
-                 "Cut each wire 130 mm long. Lay it flat on the Pi: a joint must stay under 2.0 mm high.",
+                 "Cut each wire %d mm long. Lay it flat on the Pi: a joint must stay under %.1f mm high." % (CUT, JOINT),
                  "Solder with the battery unplugged."):
         d.text((40, y + 10), text, fill=INK, font=F); y += 40
     for text in ("Pin numbers: shield KiCad file, X1 pads 2 and 4 on +5V, 3 on SDA, 5 on SCL, 6 on GND. They are the pins that the pogo pins",

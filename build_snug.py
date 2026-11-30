@@ -37,7 +37,9 @@ ACR_T = p("ACR_T", 3.0, "[P] thickness of the acrylic panel")
 INSERT = p("INSERT", False, "[P] False: 2.2 mm holes, the M2.5 screw cuts its thread. True: 3.2 mm holes for brass inserts M2.5 x 3.5 x 4 as upstream, but the columns leave only 0.3 mm of wall beside a 4 mm insert (jack and Pi edge on each side)")
 ACRYLIC = LIDKIND == "acrylic"
 BATTERY = p("BATTERY", False, "[P] a PiSugar 2 Plus power board and a thin LiPo in the bay left of the Pi, with a USB-C window, a power slider, a pin hole for the tap button and two LED holes in the front wall, and a hole for the activate button in the floor. Printed lid, FDM only")
-OUT = p("OUT", ("jlc-" if JLC else "") + ("acrylic-lid" if ACRYLIC else ("battery-" if BATTERY else "") + KEYS + "-keys"), "[P] output folder inside this folder")
+CELL = p("CELL", "505060", "[P] the battery the bay is drawn for, with BATTERY=1. 505060: a 5 mm cell, 2000 mAh, the case is 27.0 high. 785060: a 7.8 mm cell, 2500 mAh (PKCELL LP785060), the Pi and everything above it rise, and the case is 29.8 high")
+CELL30 = BATTERY and CELL == "785060"
+OUT = p("OUT", ("jlc-" if JLC else "") + ("acrylic-lid" if ACRYLIC else ("battery30-" if CELL30 else "battery-" if BATTERY else "") + KEYS + "-keys"), "[P] output folder inside this folder")
 SPACER = p("SPACER", 0.0, "[P] height of the PCB spacer under the Choc switches (1.6 if you fitted them). Only the drawing uses it")
 HDMI = p("HDMI", False, "[P] open the two micro HDMI windows")
 PIAUDIO = p("PIAUDIO", False, "[P] True: a hole for a plug in the Pi's own 3.5 mm jack. False: the jack is not used. Its barrel reaches to 0.5 mm from the outer face, so the wall cannot be solid: the opening is as small as the barrel, and a tongue of the cover closes the slot above it")
@@ -48,9 +50,34 @@ REALJACK = p("REALJACK", True, "[P] also check the makers' jack models against t
 PICS = p("PICS", "fast", "[P] fast: plain jacks in the pictures. fine: the makers' jack models, about eight minutes more")
 
 HX, HY = 69.0, 46.0                 # [U] half of the outer size 138 x 92
-H = p("H", 27.4 if JLC else 27.0, "[P] outer height. Upstream 26.9. 27.0 puts every level on a 0.2 mm layer. JLC: 27.4, for the thicker lid")
 WALL = p("WALL", 2.0, "[U] wall")
 FLOOR = p("FLOOR", 2.0, "[U] floor")
+# The battery, the PiSugar and the lift of the board stack. See "battery variant" below for the rest.
+BATT_L = p("BATT_L", 60.5 if CELL30 else 60.0, "[P] battery length, along X. 505060: 5.0 x 50 x 60, 2000 mAh. 785060: 7.8 x 50 x 60.5 (Berrybase: approx. 60.5 x 50.0 x 7.8)")
+BATT_W = p("BATT_W", 50.0, "[P] battery width, along Y")
+BATT_T = p("BATT_T", 7.8 if CELL30 else 5.0, "[P] battery thickness, nominal. The bay takes a real 5.5 (505060) or 8.3 (785060) with the estimates below")
+PS_PCB = p("PS_PCB", 1.6, "[E] PiSugar PCB thickness. The maker's model says 1.0. Measure it")
+PS_COMP = p("PS_COMP", 3.5, "[E] tallest part on the parts side over the battery. The model's tallest there are the USB-C socket, 3.2, and the inductors, 3.0. Measure it")
+PS_PAD = p("PS_PAD", 0.5, "[N] the ring round each corner hole on the parts side. The board rests on it")
+# The largest real battery the bay takes, with its protection board and the tape under it, without its leads.
+# 505060: [P]. 785060: the PKCELL drawings give MAX 62.5 x 50.5 x 8.1 (data sheet 2019-05-10, page 8) and MAX 63.0 x 50.5 x 8.0
+# (data sheet AC307046, 2023-07-17, page 9), TinyTronics lists 63 x 51 x 8.1 max. 8.3 is 8.1 and 0.2 of tape.
+BAT_MAX = (63.0, 51.0, 8.3) if CELL30 else (61.5, 51.0, 5.5)
+
+
+def _lift():
+    """The smallest rise of the Pi, on the 0.2 grid, that puts the parts face of the PiSugar 0.5 above the largest battery
+    with PS_COMP of parts under it. 0 for the 505060 bay, whose margins are the same."""
+    need = FLOOR + BAT_MAX[2] + 0.5 + PS_COMP
+    for k in range(60):
+        L = round(0.2 * k, 1)
+        post = math.floor((4.4 + L + 1.4 + 11.0 - 3.1 - 0.5 - PS_PCB - PS_PAD) / 0.2 + 1e-6) * 0.2
+        if post + PS_PAD >= need - 1e-6: return L
+    raise SystemExit("no lift found")
+
+
+PI_LIFT = p("PI_LIFT", _lift() if BATTERY else 0.0, "[P] how far the Pi, the shield, the display, the lid and every port and hole that follows them stand above the 27.0 case. Only the tray grows. The battery variant finds the smallest value itself: 0 for a 505060 cell, 2.8 for a 785060 cell")
+H = p("H", 27.4 if JLC else round(27.0 + PI_LIFT, 3), "[P] outer height. Upstream 26.9. 27.0 puts every level on a 0.2 mm layer. JLC: 27.4, for the thicker lid. It rises with PI_LIFT")
 LID = p("LID", 2.4 if JLC else 2.0, "[U] lid. JLC: 2.4, so the bezel over the window pocket is 1.2")
 RC = p("RC", 3.0, "[P] outer corner radius. Upstream 1.0")
 CH = p("CH", 0.8, "[P] chamfer on the bottom edge, light, as the H2H case")
@@ -58,8 +85,8 @@ CH_TOP = p("CH_TOP", 0.4, "[P] chamfer on the top edge, crisp, as the H2H case")
 V_LINE = p("V_LINE", 0.3, "[P] the shadow line: a 45 deg chamfer on each part at the split, as the H2H case. 0: none")
 FRAME_LINE = p("FRAME_LINE", False, "[P] True: a V groove around the printed lid, so the lid reads as a plate set in a frame. False: the lid face is one flat surface")
 EDGE = p("EDGE", 0.4, "[P] 45 deg chamfer on the outer edge of every opening: lid holes and ports")
-ZS = p("ZS", 10.6, "[U] split level on the left, front and back walls. The 6.35 mm jack axis is 0.3 below it")
-ZLIP = p("ZLIP", 14.0, "[P] top of the lip, and split level on the right wall. The 3.5 mm jack axis is 0.3 above it")
+ZS = p("ZS", round(10.6 + PI_LIFT, 3), "[U] split level on the left, front and back walls. The 6.35 mm jack axis is 0.3 below it")
+ZLIP = p("ZLIP", round(14.0 + PI_LIFT, 3), "[P] top of the lip, and split level on the right wall. The 3.5 mm jack axis is 0.3 above it")
 LIP_T = p("LIP_T", 1.2, "[P] lip thickness. Upstream 1.0")
 LIP_GAP = p("LIP_GAP", 0.2, "[U] gap between the lip and the cover wall")
 SNAP = p("SNAP", 0.30, "[U] how far a snap bump reaches into the cover wall. Less is easier to open")
@@ -84,12 +111,13 @@ GLASS_T = p("GLASS_T", 1.0, "[P] thickness of the acrylic window. 1.0 is the onl
 CORNER = p("CORNER", True, "[K] a fifth lid screw at shield hole B, the front left corner, as the kit has. Printed lid only")
 RIBS = p("RIBS", True, "[P] stiffening ribs under the printed lid and inside the travel lid")
 
-Z_PI = 4.4                          # [U] Pi underside
+LF = PI_LIFT                        # every level of the stack below is the level of the 27.0 case plus this
+Z_PI = round(4.4 + LF, 3)           # [U] Pi underside
 PI_T = 1.4                          # [D] Pi board
 GAP = 11.0                          # [D] header and standoffs between the Pi and the shield
 SH_T = 1.6                          # [K]
 ZSB = Z_PI + PI_T + GAP             # shield underside 16.8
-SCREW_HEAD_Z = 2.6                  # [P] the floor screws' heads bear here, 2.6 above the outer bottom
+SCREW_HEAD_Z = round(2.6 + LF, 3)   # [P] the floor screws' heads bear here, 2.6 above the outer bottom. With a lift the pocket is deeper and the screw stays M2.5 x 6
 # Screws, all M2.5 [D]. Clearance holes 2.8, thread-cutting holes 2.2.
 R_CLR, R_TAP = 1.4, (1.15 if JLC else 1.1)     # JLC: 2.3 mm holes, for a thread in nylon
 FR_SCREW = p("FR_SCREW", not JLC, "[P] the lid screw at the front right. Its cone leaves 0.4 mm of lid beside a key hole. JLC: no screw there, the lid has four")
@@ -289,8 +317,8 @@ JTAB = [0.5 * (JACK_X[i] + JACK_X[i + 1]) for i in range(3)]
 BUMPS = ([("L", -24.0, -16.0), ("L", 16.0, 24.0), ("F", -45.0, -37.0), ("F", -8.0, 0.0)]
          )    # none on the back wall: no thin tabs between the jacks, two screws hold it
 TAB_Y = (24.0, 37.0); TAB_BUMP = (26.5, 34.5)
-USBC = (-32.3, 13.0, 4.15, 10.75, 4.9)       # [D] centre Y, window width, z0, z1, half width of the body channel
-HDMIS = [(-17.5, 11.0, 4.2, 10.5, 3.7), (-4.0, 11.0, 4.2, 10.5, 3.7)]   # [D]
+USBC = (-32.3, 13.0, 4.15 + LF, 10.75 + LF, 4.9)   # [D] centre Y, window width, z0, z1, half width of the body channel
+HDMIS = [(-17.5, 11.0, 4.2 + LF, 10.5 + LF, 3.7), (-4.0, 11.0, 4.2 + LF, 10.5 + LF, 3.7)]   # [D]
 AUDIO = (10.5, Z_PI + PI_T + 3.0, 4.2)       # [D] centre Y, axis Z, hole radius
 AUDIO_R0 = 3.3                               # [P] opening for the barrel alone (6.0), when the jack is not used
 # One pin hole for each LED, 1.2 mm, with a funnel on the inside. (x, z, the part that carries it)
@@ -314,7 +342,7 @@ def lid_screws():
     """Where the printed lid has a countersunk screw."""
     return [HOLE_A, HOLE_C, PI_HOLES[1]] + ([PI_HOLES[3]] if FR_SCREW else []) + ([HOLE_B] if CORNER else [])
 #                         # the right edge of the third square key hole stands 0.4 in, clear of the screw cone beside it
-SD_PTS = [(31.0, -1), (46.0, -1), (46.0, 4.5), (44.5, 6.0), (32.5, 6.0), (31.0, 4.5)]   # SD opening with the slider: 45 deg haunches, a 12 mm bridge
+SD_PTS = [(31.0, -1), (46.0, -1), (46.0, 4.5 + LF), (44.5, 6.0 + LF), (32.5, 6.0 + LF), (31.0, 4.5 + LF)]   # SD opening with the slider: 45 deg haunches, a 12 mm bridge. It stays open to the bottom edge
 VENT_X = [14.5 + 6.0 * i for i in range(7)]  # [U]
 VENT_Y = [(-33.0, -5.0), (4.0, 30.0)]        # [U]
 FOOT = [(-59.0, -36.0), (-59.0, 36.0), (55.5, -39.2), (55.5, 37.5)]
@@ -328,12 +356,6 @@ FOOT = [(-59.0, -36.0), (-59.0, 36.0), (55.5, -39.2), (55.5, 37.5)]
 # The maker's model (ref/pisugar2pro.step, PiSugar, GPL v3) [N] has its own frame: x along the 65 mm side, z along the
 # 56 mm side with the USB-C edge at z = -28, y up from the parts face. Its PCB is y 0..1, the parts are at y < 0, and
 # the four SMD nuts and the pogo pins are at y > 1. Here: case X = PS_CX - x, case Y = PS_YF + 28 + z, case Z = PS_ZC + y.
-BATT_L = p("BATT_L", 60.0, "[P] battery length, along X. 505060: 5.0 x 50 x 60, 2000 mAh")
-BATT_W = p("BATT_W", 50.0, "[P] battery width, along Y")
-BATT_T = p("BATT_T", 5.0, "[P] battery thickness, nominal. The bay takes a real 5.5 with the estimates below")
-PS_PCB = p("PS_PCB", 1.6, "[E] PiSugar PCB thickness. The maker's model says 1.0. Measure it")
-PS_COMP = p("PS_COMP", 3.5, "[E] tallest part on the parts side over the battery. The model's tallest there are the USB-C socket, 3.2, and the inductors, 3.0. Measure it")
-PS_PAD = p("PS_PAD", 0.5, "[N] the ring round each corner hole on the parts side. The board rests on it")
 PH_MATED = p("PH_MATED", 8.0, "[E] the battery header with its plug in. The header alone is 6.22 in the maker's model [N]. The JST PH catalogue gives 8.0 for the through hole header with its plug, and no height for this surface mount one. Up to 8.5 fits")
 PSW_TRAVEL = p("PSW_TRAVEL", 1.5, "[E] travel of the PiSugar power switch knob. The maker's model does not give it. The slider takes 1.2 to 2.0")
 PSW_SLOT = p("PSW_SLOT", 1.6, "[P] width of the fork slot of the power slider. The knob is 0.92 wide in the maker's model [N]. 1.6 takes a knob up to 1.4")
@@ -360,12 +382,15 @@ PSW_KNOB = (0.92, PS_ZC - 1.33, PS_ZC - 0.2, 0.8)     # [N] width, bottom, top, 
 PH_BOX = (ps_xy(32.0, 0)[0], ps_xy(26.6, 0)[0], ps_xy(0, 10.85)[1], ps_xy(0, 18.85)[1])    # [N] the battery header: x -59.0..-53.6, y -2.15..5.85
 # The battery bay: the room between the battery header on the left, a wire lane beside the Pi on the right, the front posts and the jack bodies.
 BAY = (PH_BOX[1] + 0.2, PI_X0 - 2.2, PS_HOLES[0][1] + 2.25 + 0.08, JACK_Y0 - 24.3 - 0.6)    # x -53.4..8.3, y -35.2..16.11: 61.7 x 51.3
-BAT_MAX = (61.5, 51.0, 5.5)                                     # [P] the largest real battery, with its protection board and tape
+# The 785060 cell is up to 63.0 long. Its bay reaches to 0.5 from the Pi, so there is no lane beside it: the four wires run over the
+# right end of the battery, go down in front of it, and pass the front left floor boss of the Pi on their way to the pins.
+WIRES_FRONT = CELL30
+if WIRES_FRONT: BAY = (BAY[0], PI_X0 - 0.5, BAY[2], BAY[3])                                  # x -53.4..10.0: 63.4 x 51.3
 BX0 = (BAY[0] + BAY[1] - BATT_L) / 2; BX1 = BX0 + BATT_L        # the nominal battery is drawn in the middle of the bay
 BY0 = (BAY[2] + BAY[3] - BATT_W) / 2; BY1 = BY0 + BATT_W
 # The power slider in the front wall, after the TRS slider. Here it lives in the tray below the split: the grip runs in a recess
 # of the outer half of the wall, the neck in a notch of the inner half, and the bottom face of the cover closes both from above.
-S2_Z0, S2_TOP, S2_FZ0 = 8.0, PS_ZC - 0.3, 10.0     # underside of the slider, top of flange and fork, underside of the fork
+S2_Z0, S2_TOP, S2_FZ0 = 8.0 + LF, PS_ZC - 0.3, 10.0 + LF     # underside of the slider, top of flange and fork, underside of the fork
 S2_HALF = PSW_RUN / 2                 # the recess is longer than any travel: the switch is the end stop, as it is under a finger
 S2_TIP = PS_YF + 0.45                 # the prongs end 0.35 before the switch body [N]. They hold a knob that ends at the board edge by 0.45, and a longer knob by more
 S2_SLOT_Y = PS_YF - 2.2               # the bottom of the fork slot: a knob may stand 2.2 past the board edge
@@ -378,7 +403,7 @@ if BATTERY:
         raise SystemExit("the battery does not fit at H = %.1f: the parts face of the PiSugar must be at %.2f and can be at %.2f. Smallest H: %.1f"
                          % (H, need, PS_ZC, H + math.ceil((need - PS_ZC) / 0.2 - 1e-6) * 0.2))
     if BATT_L > BAT_MAX[0] + 1e-6 or BATT_W > BAT_MAX[1] + 1e-6 or BATT_T > BAT_MAX[2] + 1e-6:
-        raise SystemExit("the battery %.1f x %.1f x %.1f is too large for the bay: it can be %.1f x %.1f x %.1f" % ((BATT_L, BATT_W, BATT_T) + BAT_MAX))
+        raise SystemExit("the battery %.1f x %.1f x %.1f is too large for the bay: it can be %.1f x %.1f x %.1f. CELL=785060 draws a taller bay" % ((BATT_L, BATT_W, BATT_T) + BAT_MAX))
     BUMPS = [b for b in BUMPS if b[1] != -45.0] + [("F", -63.5, -56.5)]     # the front left snap moves to the corner: the USB-C window is where it was
 
 
@@ -463,11 +488,12 @@ def battery_tray_adds(lips=True):
             a.append(Part.makeCone(0.8, 0.5, 0.3, V(x, y, zt), V(0, 0, 1)))
     x0, x1, y0, y1 = BAY
     # a rib in front and one behind the battery. The one behind stays 0.5 under the jack bodies
-    a.append(box(x0, x1, y0 - 1.2, y0, FLOOR - 0.2, FLOOR + 3.0))
+    a.append(box(x0, x1 - (1.0 if WIRES_FRONT else 0.0), y0 - 1.2, y0, FLOOR - 0.2, FLOOR + 3.0))   # 785060: it ends 1.0 short, the wires pass its end
     a.append(box(x0, x1, y1, y1 + 1.2, FLOOR - 0.2, JACK_Z - 6.2 - 0.5))
     # four stops, 1.0 thick. Left: 3.0 high. Right: 2.4 high, under the level of the Pi, so the wires in the lane pass over them
     for side, ya, yb in FENCE:
         if side == "L": a.append(box(x0 - 1.0, x0, ya, yb, FLOOR - 0.2, FLOOR + 3.0))
+        elif WIRES_FRONT: a.append(box(x1, x1 + 1.0, ya, yb, FLOOR - 0.2, Z_PI - 0.3))     # under the edge of the Pi, 0.3 below it
         else: a.append(box(x1, x1 + 1.0, ya, yb, FLOOR - 0.2, Z_PI))
     # the guide tube for the pin that presses the activate button. It ends 1.0 under the plunger
     a.append(cylz(PS_ACT[0], PS_ACT[1], FLOOR - 0.2, PS_ZC - 1.6 - 1.0, ACT_TUBE))
@@ -629,7 +655,7 @@ def build_cover(snaps=True, crush=True):
     adds.append(cylz(rx, ry, z0, ZLU + 0.2, 3.8)); adds.append(box(rx, XI + 0.2, ry - 3.0, ry + 3.0, z0, ZLU + 0.2))
     if FR_SCREW or ACRYLIC: adds.append(cylz(fx, fy, z0, ZLU + 0.2, 3.0)); adds.append(box(fx, XI + 0.2, fy - 2.0, fy + 2.0, z0, ZLU + 0.2))
     # tongue that closes the SD slot of the tray above the card. The opening that stays is the upstream one [U].
-    if not SLIDER: adds.append(box(31.2, 45.8, -HY, -YI, 6.0, ZS + 0.5))
+    if not SLIDER: adds.append(box(31.2, 45.8, -HY, -YI, 6.0 + LF, ZS + 0.5))
     if not PIAUDIO:                                         # tongue that closes the slot above the barrel of the Pi's audio jack
         y, z, r = AUDIO
         adds.append(box(XI, HX, y - AUDIO_R0 + 0.1, y + AUDIO_R0 - 0.1, z + (2.6 if JLC else 2.4), ZLIP + 0.5).cut(cylx(y, z, XI - 1, HX + 1, AUDIO_R0)))   # its underside follows the round opening
@@ -844,6 +870,14 @@ def gpio_wires():
     back edge of the board, 1.7 x 6.8 in the lane beside the Pi, flat under the Pi. For the pictures and the fit checks."""
     px, py = PS_PADS_XY
     zc = FLOOR + BAT_MAX[2] + 0.1                             # 0.1 over the largest battery. Its top is 0.2 under the collar of the nut at the back right
+    if WIRES_FRONT:                                           # the 785060 bay: no lane. Over the right end of the battery, down in front of it, round the floor boss
+        xr0, xr1 = PI_X0 - 4.5, PI_X0 - 0.3                   # x 6.0..10.2, right of the PiSugar board (it ends at 5.5)
+        w = box(px - 1.7, xr1, 11.6, 14.4, zc, zc + 3.2)                                # from the pads to the strip under the header holes, along it
+        w = w.fuse(box(xr0, xr1, -38.6, 14.4, zc, zc + 3.2))                            # over the right end of the battery, to the front
+        w = w.fuse(box(xr0, xr1, -38.6, -36.6, FLOOR, zc + 3.2))                        # down in front of the front rib, 0.3 from the edge of the Pi
+        w = w.fuse(box(xr1 - 0.6, PI_X0 + 1.3, -36.8, PINS_Y[0] - 0.9, FLOOR, FLOOR + 1.8))   # past the end of the rib and the floor boss of the Pi
+        w = w.fuse(box(xr1, PINS_X[1] + 0.9, PINS_Y[0] - 0.9, PINS_Y[2] + 0.9, FLOOR, FLOOR + 1.8))   # flat under the Pi to pins 2 to 6
+        return w.removeSplitter()
     xl0, xl1 = BAY[1] + 0.1, BAY[1] + 1.8                     # the lane
     w = box(px - 1.7, px + 1.7, py - 1.7, 14.4, zc, zc + 3.2)                       # from the pads to the strip under the header holes
     w = w.fuse(box(px - 1.7, xl1, 11.6, 14.4, zc, zc + 3.2))                        # along that strip to the lane
@@ -933,8 +967,8 @@ def build_stack(real=True):
     add("pi_eth", box(12.65, 28.85, 22.14, 43.5, zt, zt + 13.5), MET)                            # [N]
     add("pi_usb1", box(32.0, 47.0, 26.1, 44.3, zt, zt + 16.0), MET)
     add("pi_usb2", box(50.0, 65.0, 26.1, 44.3, zt, zt + 16.0), MET)
-    add("pi_pins_under", box(12.65, 65.0, 22.14, 41.4, 2.45, Z_PI), MET)
-    add("pi_sd", box(32.5, 44.45, -46.0, -30.85, 2.9, Z_PI), BLK)                                # the card ends about flush with the wall
+    add("pi_pins_under", box(12.65, 65.0, 22.14, 41.4, 2.45 + LF, Z_PI), MET)
+    add("pi_sd", box(32.5, 44.45, -46.0, -30.85, 2.9 + LF, Z_PI), BLK)                                # the card ends about flush with the wall
     add("header", box(11.4, 16.6, -34.3, 16.6, zt, ZSB), BLK)
     for i, (x, y) in enumerate(PI_HOLES):
         add("standoff%d" % i, cylz(x, y, zt, ZSB, 2.9), GLD)
@@ -973,7 +1007,7 @@ def build_stack(real=True):
         for x, y in (HOLE_A, HOLE_B, PI_HOLES[1], PI_HOLES[3]): pn = pn.cut(cylz(x, y, ZLU - 1, TOP + 1, 1.5))
         add("acrylic_panel", pn, (0.75, 0.85, 0.9))
     oled = Part.read(os.path.join(REF, "oled_placeholder.brep"))
-    oled.translate(V(DISP_DX, DISP_DY, 0))
+    oled.translate(V(DISP_DX, DISP_DY, LF))                  # the placeholder is drawn at the levels of the 27.0 case
     add("oled", oled, BLU)
     if CORNER and not ACRYLIC: add("screw_corner", cylz(HOLE_B[0], HOLE_B[1], H - (CSK_TOP - CSK_R) - LID_SCREW, ZLU - 0.01, 1.25), MET)
     if not FR_SCREW and not ACRYLIC: add("screw_top3", cylz(PI_HOLES[3][0], PI_HOLES[3][1], ZST, ZST + 2.0, 2.6), MET)   # no lid screw here: a short screw holds the shield on its standoff
@@ -1042,7 +1076,7 @@ n_lid = 4 if ACRYLIC else len(lid_screws())
 rep["screws"] = ([{"place": "lid", "count": n_lid, "screw": "M2.5 x 16", "head": "pan or socket head, on the acrylic panel" if ACRYLIC else "countersunk 90 deg (ISO 14581 or ISO 7046), 0.1 below the lid face",
                    "hole": 2 * R_CLR, "thread": "%d cut their thread in holes in the tray columns, %d go into the Pi standoffs" % (n_lid - (2 if FR_SCREW or ACRYLIC else 1), 2 if FR_SCREW or ACRYLIC else 1),
                    "tip_z": round((TOP if ACRYLIC else H - (CSK_TOP - CSK_R)) - LID_SCREW, 2)},
-                  {"place": "floor", "count": 4, "screw": "M2.5 x 6", "head": "socket head cap, 4.5 x 2.5, 0.1 inside the floor", "hole": 2 * R_CLR,
+                  {"place": "floor", "count": 4, "screw": "M2.5 x 6", "head": "socket head cap, 4.5 x 2.5, %.1f inside the floor" % round(SCREW_HEAD_Z - 2.5, 2), "hole": 2 * R_CLR,
                    "pocket": [2 * (CAP_R + 0.15), SCREW_HEAD_Z], "thread": "Pi standoffs, %.1f mm deep" % (SCREW_HEAD_Z + FLOOR_SCREW - Z_PI - PI_T), "tip_z": SCREW_HEAD_Z + FLOOR_SCREW},
                   {"place": "shield, beside the 40 pin header" + ("" if FR_SCREW or ACRYLIC else ", and front right"), "count": 2 if FR_SCREW or ACRYLIC else 3, "screw": "M2.5 x 6", "head": "pan or socket head, under the lid", "thread": "Pi standoffs"}])
 
@@ -1105,7 +1139,7 @@ def battery_checks():
     # the largest battery: no overlap on its way down from above the board level, and its gaps when it lies on the floor
     o = {"tray": hit(big, tray), "pisugar": hit(big, ps), "plug": hit(big, plug), "leads": hit(big, wires), "gpio_wires": hit(big, gw),
          "rest_of_the_stack": round(sum(hit(big, s) for n, s, c in stack if n not in ("battery", "pisugar", "ps_plug", "ps_wires", "gpio_wires") and big.BoundBox.intersect(s.BoundBox)), 3)}
-    way = {dz: hit(big, tray, -dz) for dz in (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 12.0)}        # the tray moved down is the battery moved up
+    way = {dz: hit(big, tray, -dz) for dz in (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 12.0) + ((15.0, 18.0) if LF else ())}        # the tray moved down is the battery moved up
     b["largest_battery"] = {"size": list(BAT_MAX), "bay": [round(BAY[1] - BAY[0], 2), round(BAY[3] - BAY[2], 2)], "overlap_mm3": {k: v for k, v in o.items() if v},
                             "going_in_from_above_mm3": {k: v for k, v in way.items() if v},
                             "gaps_mm": {"tray_besides_the_floor": dist(big, above), "pisugar_model": dist(big, ps), "parts_allowed_PS_COMP_above": round(PS_ZC - PS_COMP - FLOOR - BAT_MAX[2], 2),
@@ -1117,6 +1151,10 @@ def battery_checks():
         if n != "gpio_wires" and gw.BoundBox.intersect(s.BoundBox): o[n] = hit(gw, s)
     b["gpio_wires"] = {"overlap_mm3": {k: v for k, v in o.items() if v}, "to_pisugar": dist(gw, ps), "to_pi_board": dist(gw, part["pi_pcb"]), "to_jack_bodies": round(min(gw.distToShape(part["jack%d" % i])[0] for i in range(4)), 3),
                        "room_under_the_pi": round(Z_PI - FLOOR, 2), "length_mm": round(abs(PS_PADS_XY[0] - BAY[1]) + abs(14.4 - PS_PADS_XY[1]) + abs(12.7 - PINS_Y[1]) + (PINS_X[1] - BAY[1]) + (PS_ZC - FLOOR), 0)}
+    if WIRES_FRONT:                                         # pads to the strip, along it, over the battery to the front, down, round the boss, to pin 4
+        zc = FLOOR + BAT_MAX[2] + 0.1
+        b["gpio_wires"]["route"] = "front"
+        b["gpio_wires"]["length_mm"] = round(abs(13.0 - PS_PADS_XY[1]) + (PI_X0 - 2.3 - PS_PADS_XY[0]) + (13.0 + 37.6) + (zc + 1.6 - FLOOR - 0.9) + (PINS_X[1] - PI_X0 + 2.3) + abs(PINS_Y[1] + 37.6), 0)
     # the activate button: the bore meets the plunger, the tube clears the board and the slider
     act = cylz(PS_ACT[0], PS_ACT[1], -1, PS_ZC - 1.6, 0.5)                      # a 1.0 mm pin up to the plunger
     tube = tray.common(box(PS_ACT[0] - 2.5, PS_ACT[0] + 2.5, PS_ACT[1] - 2.5, PS_ACT[1] + 2.5, FLOOR + 0.5, PS_ZC))
@@ -1321,14 +1359,14 @@ if CHECK:
         skin = skin.cut(q)
     wx0, wx1, wy0, wy1 = WINDOW
     named = [("jack nut seat", (JACK_X[0] - 10, JACK_X[3] + 10, HY - 1.3, HY, -1, JACK_Z + 10)), ("Ethernet and USB", (12, 66, HY - 1.3, HY, 5, ETH_TOP + 0.6)),
-             ("USB-C", (HX - 1.3, HX, -40.5, -25, 3.5, 11.3)), ("Pi audio jack", (HX - 1.3, HX, 6.5, 15.2, 5, ZLIP + 1)),
-             ("SD card", (30.5, 46.5, -HY, -42.5, -1, 6.6)), ("slider track", (S1X - 6, S1X + 6, -HY, -HY + 1.3, ZS - 0.4, SL_Z0 + GRIP_H + 1)),
+             ("USB-C", (HX - 1.3, HX, -40.5, -25, 3.5 + LF, 11.3 + LF)), ("Pi audio jack", (HX - 1.3, HX, 6.5, 15.2, 5, ZLIP + 1)),
+             ("SD card", (30.5, 46.5, -HY, -42.5, -1, 6.6 + LF)), ("slider track", (S1X - 6, S1X + 6, -HY, -HY + 1.3, ZS - 0.4, SL_Z0 + GRIP_H + 1)),
              ("coin slot", (COIN_F[0] - 0.5, COIN_F[1] + 0.5, -HY, -HY + 1.4, ZS - 0.3, ZS + 2.2)), ("coin slot", (-HX, -HX + 1.4, -7.5, 7.5, ZS - 0.3, ZS + 2.2)),
              ("panel corner", (-HX, -HX + 3, -HY, -HY + 3, TOP - 3.1, TOP)), ("panel corner", (HX - 3, HX, -HY, -HY + 3, TOP - 3.1, TOP)),
              ("panel corner", (-HX, -HX + 3, HY - 3, HY, TOP - 3.1, TOP)), ("panel corner", (HX - 3, HX, HY - 3, HY, TOP - 3.1, TOP)),      # the kit panel has 5 mm corners, the case 3 mm
              ("display window", (wx0 - GLASS_LEDGE - 0.1, wx1 + GLASS_LEDGE + 0.1, wy0 - GLASS_LEDGE - 0.1, wy1 + GLASS_LEDGE + 0.1, TOP - 1.3, TOP)), ("floor vents", (13, 58, -34, 31, 0, 1.3))]
     named += [("3.5 mm jack", (HX - 1.3, HX, y - 3.6, y + 3.6, MIDI_Z - 3.6, MIDI_Z + 3.6)) for y in MIDI_Y]
-    named += [("HDMI", (HX - 1.3, HX, y - w / 2 - 0.6, y + w / 2 + 0.6, 3.5, 11.3)) for y, w, z0, z1, hb in HDMIS]
+    named += [("HDMI", (HX - 1.3, HX, y - w / 2 - 0.6, y + w / 2 + 0.6, 3.5 + LF, 11.3 + LF)) for y, w, z0, z1, hb in HDMIS]
     named += [("LED", (x - 1.3, x + 1.3, -HY, -HY + 1.3, z - 1.3, z + 1.3)) for x, z, pt in LEDS]
     named += [("encoder", (x - 4.7, x + 4.7, y - 4.7, y + 4.7, TOP - 1.3, TOP)) for x, y in ENCS]
     named += [("key", (x - 10.2, x + 10.2, y - 10.2, y + 10.2, TOP - 1.3, TOP)) for x, y in SW]
@@ -1485,6 +1523,10 @@ if RENDER:
             s_ = (width - 2 * pad) / (a_.max() - a_.min()); hgt = int((b_.max() - b_.min()) * s_ + 2 * pad)
             ANCH[name] = {k: [round(float((np.array(v) @ r_ - a_.min()) * s_ + pad), 1), round(float(hgt - ((np.array(v) @ u_ - b_.min()) * s_ + pad)), 1)] for k, v in pts.items()}
 
+        if WIRES_FRONT:                                     # no lane: the corner in front of the battery where the wires go down, and their run over the battery
+            LANE_FLOOR, LANE_TOP = (PI_X0 - 2.2, -37.6, FLOOR), (PI_X0 - 2.2, -10.0, FLOOR + BAT_MAX[2] + 3.3)
+        else:
+            LANE_FLOOR, LANE_TOP = (BAY[1] + 1.1, -10.0, FLOOR), (BAY[1] + 1.0, -10.0, Z_PI + 6.9)
         bat_i = [(part["battery"], GB, 0.05), (part["ps_wires"], GL, 0.05)]
         brd_i = [(part["pisugar"], GP, 0.05), (part["ps_plug"], GS, 0.05), (part["ps_screw0"], GS, 0.05), (part["ps_screw1"], GS, 0.05)]
         base_i = [(tray, TR), (pslider, ACC, 0.02)] + ([(slider, ACC, 0.03)] if slider else [])
@@ -1492,18 +1534,18 @@ if RENDER:
         guide("guide_1_tray.png", base_i,
               {"bay": (bcx, bcy, FLOOR), "pin": (PS_HOLES[0][0], PS_HOLES[0][1], PS_ZC + 1), "screw_a": (PS_HOLES[1][0], PS_HOLES[1][1], PS_POST_TOP), "screw_b": (PS_HOLES[2][0], PS_HOLES[2][1], PS_POST_TOP),
                "pocket": ((PH_BOX[0] + BAY[0]) / 2, (PH_BOX[2] + PH_BOX[3]) / 2, FLOOR - 1), "tube": (PS_ACT[0], PS_ACT[1], PS_ZC - 2.6), "slider": (S2X + PSW_TRAVEL / 2, -HY + 2.5, S2_TOP),
-               "stop_l": (BAY[0] - 0.5, (FENCE[1][1] + FENCE[1][2]) / 2, FLOOR + 3), "stop_r": (BAY[1] + 0.5, (FENCE[3][1] + FENCE[3][2]) / 2, Z_PI), "usbc": (PS_USBC_X, -HY + 1, PS_USBC_Z + 2), "lane": (BAY[1] + 1.1, -10.0, FLOOR)})
+               "stop_l": (BAY[0] - 0.5, (FENCE[1][1] + FENCE[1][2]) / 2, FLOOR + 3), "stop_r": (BAY[1] + 0.5, (FENCE[3][1] + FENCE[3][2]) / 2, Z_PI), "usbc": (PS_USBC_X, -HY + 1, PS_USBC_Z + 2), "lane": LANE_FLOOR})
         guide("guide_2_battery.png", base_i + bat_i,
-              {"battery": (bcx, bcy, BT), "leads": (BAY[0] - 0.4, PH_BOX[2] + 3.1, FLOOR + 2.5), "left": (BAY[0] - 5.0, -22.0, FLOOR), "lane": (BAY[1] + 1.1, -10.0, FLOOR)})
+              {"battery": (bcx, bcy, BT), "leads": (BAY[0] - 0.4, PH_BOX[2] + 3.1, FLOOR + 2.5), "left": (BAY[0] - 5.0, -22.0, FLOOR), "lane": LANE_FLOOR})
         guide("guide_3_wires.png", base_i + bat_i + [(part["gpio_wires"], GW, 0.05)],
-              {"pads": (PS_PADS_XY[0], PS_PADS_XY[1], PS_ZC - 0.1), "strip": (-15.0, 13.0, PS_ZC - 0.1), "lane": (BAY[1] + 1.0, -10.0, Z_PI + 6.9), "pins": (PINS_X[0], PINS_Y[1], FLOOR + 1.8)})
+              {"pads": (PS_PADS_XY[0], PS_PADS_XY[1], PS_ZC - 0.1), "strip": (-15.0, 13.0, PS_ZC - 0.1), "lane": LANE_TOP, "pins": (PINS_X[0], PINS_Y[1], FLOOR + 1.8)})
         guide("guide_4_board.png", base_i + bat_i + [(part["gpio_wires"], GW, 0.05)] + brd_i,
               {"board": (PS_CX, PS_YF + 26.0, PS_ZC + PS_PCB), "screw_a": (PS_HOLES[1][0], PS_HOLES[1][1], PS_ZC + PS_PCB + PS_NUT + 1.3), "screw_b": (PS_HOLES[2][0], PS_HOLES[2][1], PS_ZC + PS_PCB + PS_NUT + 1.3),
-               "pin": (PS_HOLES[0][0], PS_HOLES[0][1], PS_ZC + PS_PCB + PS_NUT), "knob": (S2X + PSW_TRAVEL / 2, PS_YF + 0.4, PS_ZC + PS_PCB), "lane": (BAY[1] + 1.0, -10.0, Z_PI + 6.9), "pins": (PINS_X[0], PINS_Y[1], FLOOR + 1.8),
+               "pin": (PS_HOLES[0][0], PS_HOLES[0][1], PS_ZC + PS_PCB + PS_NUT), "knob": (S2X + PSW_TRAVEL / 2, PS_YF + 0.4, PS_ZC + PS_PCB), "lane": LANE_TOP, "pins": (PINS_X[0], PINS_Y[1], FLOOR + 1.8),
                "nohole": (PS_HOLES[3][0], PS_HOLES[3][1], PS_ZC + PS_PCB + PS_NUT)})
         low2 = [(s, c, 0.1) for n, s, c in stack if n.startswith("pi_") or n.startswith("standoff") or n.startswith("jack") or n.startswith("midi") or n == "header"]
         guide("guide_5_pi.png", base_i + bat_i + [(part["gpio_wires"], GW, 0.05)] + brd_i + low2,
-              {"pi": (38.0, -10.0, Z_PI + PI_T), "header": (14.0, -10.0, ZSB), "board": (PS_CX, PS_YF + 26.0, PS_ZC + PS_PCB), "jacks": (JACK_X[1], JACK_Y0 - 12.0, ZSB), "lane": (BAY[1] + 1.0, -10.0, Z_PI + 6.9)})
+              {"pi": (38.0, -10.0, Z_PI + PI_T), "header": (14.0, -10.0, ZSB), "board": (PS_CX, PS_YF + 26.0, PS_ZC + PS_PCB), "jacks": (JACK_X[1], JACK_Y0 - 12.0, ZSB), "lane": LANE_TOP})
         guide("guide_6_front.png", [(tray.common(near), TR), (cover.common(near), CV), (pslider, ACC, 0.02)],
               {"usbc": (PS_USBC_X, -HY, PS_USBC_Z), "led1": (PS_LED_HOLES[0], -HY, ZS), "tap": (PS_BTN_X, -HY, ZS), "slider": (S2X + PSW_TRAVEL / 2, -HY - 1.2, (S2_Z0 + ZS) / 2), "led2": (PS_LED_HOLES[1], -HY, ZS),
                "on": (S2X - 6.5, -HY, S2_Z0 - 1.2), "off": (S2X + 6.5, -HY, S2_Z0 - 1.2)}, az=-90, el=0.5, tol=0.03)
@@ -1512,7 +1554,7 @@ if RENDER:
         cut = box(-HX - 1, cx_, -HY - 3, HY + 1, -1, H + 1)
         gcol = {"battery": GB, "pisugar": GP, "gpio_wires": GW, "ps_wires": GL}
         guide("guide_8_cut.png", [(tray.common(cut), TR), (cover.common(cut), CV)] + [(s.common(cut), gcol.get(n, c), 0.05) for n, s, c in stack if s.BoundBox.XMin < cx_ and s.BoundBox.ZMax < H and s.common(cut).Volume > 0],
-              {"floor": (cx_, 30.0, FLOOR / 2), "battery": (cx_, bcy, FLOOR + BATT_T / 2), "gap": (cx_, bcy + 8, (BT + PS_ZC) / 2), "pcb": (cx_, -10.0, PS_ZC + PS_PCB / 2), "act": (cx_, PS_ACT[1], PS_ZC - 0.8), "tube": (cx_, PS_ACT[1] + 1.3, 6.0),
+              {"floor": (cx_, 30.0, FLOOR / 2), "battery": (cx_, bcy, FLOOR + BATT_T / 2), "gap": (cx_, bcy + 8, (BT + PS_ZC) / 2), "pcb": (cx_, -10.0, PS_ZC + PS_PCB / 2), "act": (cx_, PS_ACT[1], PS_ZC - 0.8), "tube": (cx_, PS_ACT[1] + 1.3, 6.0 + LF),
                "bore": (cx_, PS_ACT[1], 0.3), "fpc": (cx_, -36.0, ZSB - 1.5), "shield": (cx_, 0.0, ZSB + SH_T / 2), "display": (cx_, -20.0, DISP_Z0 + 0.5), "lid": (cx_, 25.0, H - LID / 2), "jack": (cx_, 30.0, JACK_Z), "wires": (cx_, 13.0, PS_ZC - 1.8),
                "z_floor": (cx_, HY, FLOOR), "z_bat": (cx_, HY, BT), "z_face": (cx_, HY, PS_ZC), "z_pcb": (cx_, HY, PS_ZC + PS_PCB), "z_shield": (cx_, HY, ZSB), "z_top": (cx_, HY, H), "z_0": (cx_, HY, 0.0)}, az=0, el=0.5, tol=0.03)
         json.dump(ANCH, open(os.path.join(OUTDIR, "guide_anchors.json"), "w"), indent=1)

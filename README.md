@@ -20,9 +20,13 @@ The print files are on the [releases page](https://github.com/Alejo-end/shieldxl
 | `shieldxl-case_square-keys_...zip` | 19 mm square key holes, for Choc keycaps. Start here. |
 | `shieldxl-case_round-keys_...zip` | 13 mm round key holes, for the printed caps of the upstream case. |
 | `shieldxl-case_acrylic-lid_...zip` | A ring. The acrylic top panel of the shieldXL kit closes it. |
+| `shieldxl-case_battery-square-keys_...zip` | Square keys, 27.0 mm high, with a PiSugar 2 Plus and a 5 mm LiPo inside. Read the battery warnings first. |
+| `shieldxl-case_battery30-square-keys_...zip` | Square keys, 29.8 mm high, with a PiSugar 2 Plus and a 7.8 mm LiPo, 2500 mAh. Read the battery warnings first. |
+| `shieldxl-case_jlc-square-keys_...zip` | Square keys, for industrial printing in nylon (MJF PA12, as JLC3DP). STEP and STL, no bgcode. |
 
 Each zip holds the STL and STEP files of the tray, the cover, the travel lid, the slider and the display rest,
-the outline of the acrylic window as DXF and SVG, and the bgcode files for the Prusa CORE One in PETG.
+the outline of the acrylic window as DXF and SVG, the bgcode files for the Prusa CORE One in PETG, and a
+README.txt that lists every file. The battery zips also hold the power slider and the build guide pictures.
 The STL files are also on the release one by one.
 
 This repository holds the script that builds all of it, the pictures and the reports. The STL, STEP, bgcode
@@ -38,10 +42,15 @@ Its source is in `site/` (Vite, TypeScript, three.js). `site/tools/build_model.s
 You need FreeCAD 1.1. The paths below are for macOS.
 
 ```sh
-tools/fetch_models.sh        # the two jack models, see Sources and license
+tools/fetch_models.sh        # the two jack models and the PiSugar model, see Sources and license
 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
 KEYS=round /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
 TOPKIND=acrylic /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+BATTERY=1 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+BATTERY=1 CELL=785060 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+JLC=1 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+python3 guide_labels.py                                   # the numbers on the build guide of battery-square-keys
+OUT=battery30-square-keys python3 guide_labels.py         # and of battery30-square-keys
 tools/make_release.sh        # the zips of a release, in dist/
 ```
 
@@ -65,6 +74,7 @@ So each hole is split at its axis. The tray carries the lower half and the cover
 | `round-keys/` | 13 mm round key holes, for the printed caps of the upstream case. |
 | `acrylic-lid/` | The cover is a ring. The acrylic top panel of the shieldXL kit closes it. |
 | `battery-square-keys/` | Square keys, with a PiSugar 2 Plus and a thin LiPo inside (`BATTERY=1`). See "The battery variant". It adds `power-slider.stl` and `.step`, and the build guide pictures `build-guide_1` to `9`. |
+| `battery30-square-keys/` | The same with a 7.8 mm cell, 2500 mAh (`BATTERY=1 CELL=785060`), 29.8 mm high. See "The 30 mm battery variant". |
 | `.../shieldXL_snug_case.FCStd` | The FreeCAD file: tray, cover, travel lid, slider, window, the board stack and the sheet `Params`. Not in git and not in the release: it holds the jack models. Build it. |
 | `.../tray.stl`, `.../cover_lid-down.stl` | Print files. The cover is already turned with the lid on the bed. |
 | `.../plate_both.stl` | Both parts on one plate. |
@@ -76,7 +86,7 @@ So each hole is split at its axis. The tray carries the lower half and the cover
 | `.../all-parts_COREONE-PETG-black.bgcode`, `.../all-parts_plate.stl` | Every printed part on one plate, in black. |
 | `.../report.json` | The levels, the screws, the gaps and the results of the fit checks. |
 | `.../view_*.png` | Pictures. `view_front.png`, `view_slider_in_wall.png`, `view_slider_cut.png` and `view_slider.png` show the slider. `view_display_rest.png` and `view_display_cut.png` show how the display is held. `view_back.png` shows the nuts. |
-| `ref/` | The upstream license, the upstream drawing of the display, and the slicer settings. The jack models go here too (see Sources and license). |
+| `ref/` | The upstream license, the upstream drawing of the display, the license of the PiSugar model, and the slicer settings. The jack models and the PiSugar model go here too (see Sources and license). |
 
 ## What changed from the upstream case
 
@@ -478,7 +488,9 @@ A run takes about one minute, and the checks and pictures two more. `PICS=fine` 
 | You want no fifth screw | `CORNER=0` |
 | You want no ribs | `RIBS=0` |
 | You want the battery variant | `BATTERY=1` |
+| You want the battery variant for a 7.8 mm cell, 2500 mAh | `BATTERY=1 CELL=785060` (29.8 mm high) |
 | Your battery is another size | `BATT_L`, `BATT_W`, `BATT_T` (the build stops and says what fits) |
+| You want the Pi higher or lower than the build finds | `PI_LIFT`, in steps of 0.2 (the battery variants find the smallest value themselves) |
 | Your PiSugar PCB or its parts measure other than 1.6 and 3.5 | `PS_PCB`, `PS_COMP` |
 | The power switch travels another distance | `PSW_TRAVEL` |
 
@@ -644,7 +656,7 @@ USB devices on the Pi add to this: a device that takes 0.5 A at 5 V adds 2.5 W, 
 | Electrokit, Akyga LP503759, 1350 mAh, 142 SEK, <https://www.electrokit.com/en/battery-lipo-3.7v-1350mah-bec> | With protection board: "61.5mm Max, 38mm Max, 5.5mm Max" (data sheet page 3) | Yes | 1C, 1.35 A | 1C, 1.35 A | Yes | JST RCY (BEC), not PH 2.0 | Too small: the load and the charger both exceed it |
 | YDL 505060, 1600 mAh, <https://ydlbattery.com/products/3-7v-1600mah-505060-lithium-polymer-ion-battery> | Pack "Height max. 62mm" | No, 0.5 too long | 0.8 A (0.5C) | 0.8 A | Yes, trips at 5 to 9 A | JST PHR-2, pin 1 red + | No |
 | DNK505060, 2000 mAh, <https://www.dnkpower.com/products/3-7v-505060-2000mah-lithium-polymer-battery/> | "5*50*62mm" | No, 0.5 too long | 1C | Standard 0.2C. Max not stated | Yes | Not stated | No. A maker's page, no shop |
-| Berrybase, PKCELL LP785060, 2500 mAh, 7.70 EUR, not in stock on 2026-11-30, <https://www.berrybase.de/en/lp-785060-lithium-polymer-lipo-battery-3.7v-2500mah-with-2-pin-jst-connector> | "approx. 60.5 x 50.0 x 7.8 mm" | Length and width yes. Too thick by 2.3 mm | "3C=7500mA" | "1C=2500mA" | Yes | "JST PH 2.0", cable 8 cm | The only cell found that is inside its ratings on this board. It needs a taller case |
+| Berrybase, PKCELL LP785060, 2500 mAh, 7.70 EUR, not in stock on 2026-11-30, <https://www.berrybase.de/en/lp-785060-lithium-polymer-lipo-battery-3.7v-2500mah-with-2-pin-jst-connector> | "approx. 60.5 x 50.0 x 7.8 mm" | No. Too thick by 2.3 mm, and the maker gives up to 63.0 long | "3C=7500mA" | "1C=2500mA" | Yes | "JST PH 2.0", cable 8 cm | Too thick for this bay. The seller's ratings are not the maker's: see "The 30 mm battery variant" |
 
 I found no shop that sells a 5 mm cell of this size rated for 2C. One maker lists one (Padre PD505060H10, 1500 mAh, "10C", <https://www.pdbattery.com/high-rate-rc-lipo-battery-cell-list.html>), as a bare cell with no charge rating, no protection board and no plug. Shops that I could not open: RobotShop EU, Exp-Tech, TME, Botland, Conrad, Kiwi Electronics, Ropla.
 
@@ -654,7 +666,7 @@ I found no shop that sells a 5 mm cell of this size rated for 2C. One maker list
 2. You charge it from a small charger: 5 V and 1 A at most (5 W). Then the charge current is 5 W x 0.97 / 3.7 V = 1.3 A at most, 0.65C. A stronger charger gives 2.1 to 2.3 A, which is over 1C for this cell. This rule leans on the chip's own current limit for weak chargers, and I did not test it. Measure it once: install the PiSugar software and read `get battery_i` while it charges.
 3. You do not power hungry USB devices from the norns while it runs on the battery. At 6 W the cell is already at 0.93C to 1.15C.
 
-The clean fix is a thicker cell: the PKCELL LP785060 above, 2500 mAh, 7.8 mm. With 0.5 mm for its real size, the parts face of the PiSugar must be at 2.0 + 8.3 + 0.5 + 3.5 = 14.3 mm instead of 11.5 mm. The shield, the Pi and every port go up with it. That is a case of about 30 mm instead of 27.0 mm. This build does not do that. If the PiSugar measures 1.0 mm thick with parts 3.2 mm high, as in the maker's model, about 29 mm is enough.
+A thicker cell gives more capacity for the same current. `battery30-square-keys/` is the case for the PKCELL LP785060, 2500 mAh, 7.8 mm: see "The 30 mm battery variant". It is not a clean fix: the maker's data sheets rate that cell lower than the shops do.
 
 The chip's data sheet lists input, output, chip temperature and battery temperature protection (page 1). It lists no cut off for a deeply discharged cell and no current limit at the cell. Buy a cell with a protection board.
 
@@ -817,6 +829,177 @@ All the checks of the square key case run on this variant too and pass: no overl
 - The two M2.5 x 8 screws: the head height 1.3 mm is the value of the first design. I did not open the standard. There is 0.8 mm between head and shield.
 - The wires under the Pi: 2.4 mm of room. The height of your solder joints decides.
 
+## The 30 mm battery variant (`battery30-square-keys/`)
+
+`BATTERY=1 CELL=785060` builds the battery case for a 7.8 mm cell of 2500 mAh, the PKCELL LP785060. It is 138 x 92 x 29.8 mm. It writes to `battery30-square-keys/` and changes no other folder.
+
+```sh
+BATTERY=1 CELL=785060 /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd build_snug.py
+OUT=battery30-square-keys python3 guide_labels.py
+OUT=battery30-square-keys PARTS=Tray,Cover,Travel_lid,Slider,Display_rest,Power_slider /Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd thin_check.py
+```
+
+Nobody printed or fitted this variant yet. No cell was bought or measured.
+
+**Read "The cell: what the maker says" before you buy.** The shops rate this cell higher than its maker does. By the maker's data sheets, no cell that I found is inside its ratings at the full charge current of the PiSugar.
+
+Everything in "The battery variant" above is true for this case too, with the sizes below. The build guide is the same nine steps, with its own pictures: `battery30-square-keys/build-guide_1` to `9`.
+
+![The wires in the 30 mm case](battery30-square-keys/build-guide_3_wires.png)
+
+### When to choose it over the 27 mm case
+
+Choose it when you want the cell to work further from its limits, or a longer run. The current a norns takes does not depend on the cell, so a larger cell works at a lower C rate. The load is the one of "The battery: what is safe": I = P / (0.87 x cell voltage).
+
+| Output | Cell at 3.7 V | Cell at 3.3 V | Cell at 3.0 V |
+|---|---|---|---|
+| 6 W | 1.86 A | 2.09 A | 2.30 A |
+| 6 W, 2000 mAh cell (27 mm case) | 0.93C | 1.05C | 1.15C |
+| 6 W, 2500 mAh cell (this case) | 0.74C | 0.84C | 0.92C |
+| 5 W, 2500 mAh cell | 0.62C | 0.70C | 0.77C |
+
+- Discharge. A 1C cell of 2000 mAh is over its rating at 6 W below 6 / (0.87 x 2.0) = 3.45 V. The PKCELL data sheet of 2023 allows 2500 mA: that is 2500 / 2300 = 1.09 times the worst case at 6 W. The current reaches 2500 mA at 2.5 x 3.0 x 0.87 = 6.5 W with an empty cell, and at 2.5 x 3.7 x 0.87 = 8.0 W with a full one.
+- Run time, estimated: 2500 mAh x 3.7 V x 0.87 = 8.0 Wh, so 80 min at 6 W and 97 min at 5 W. The 27 mm case: 64 and 77 min. A new cell at room temperature. Not measured.
+- Charge. The PiSugar charges at 2.1 A typical, 2.3 A at most (IP5312 data sheet, page 6). That is 0.84C to 0.92C for 2500 mAh, against 1.05C to 1.15C for 2000 mAh. But the maker of this cell allows less than that (next section), so the charger rule stays.
+- The price: 2.8 mm more height, a tray that is 4.3 cm3 heavier, and 30 min more print time.
+
+Choose the 27 mm case when the height matters more, or when you find a 5 mm cell whose maker's data sheet you trust.
+
+### The cell: what the maker says
+
+Two data sheets of the maker, Shenzhen PKCELL Battery, give other numbers than the shops:
+
+| | Data sheet 2019-05-10, from Adafruit (product 328) | Data sheet AC307046, rev. A1, 2023-07-17, from PKCELL | The shops (Berrybase, Welectron) |
+|---|---|---|---|
+| Size | "MAX62.5mm" x "MAX50.5mm" x "MAX8.1mm" (page 8) | "MAX:63.0mm" x "MAX:50.5mm" x "MAX:8.0mm" (page 9) | "approx. 60.5 x 50.0 x 7.8 mm" |
+| Maximum constant charging current | "1500mA" (page 2) | "1250mA" (page 3) | "1C=2500mA" |
+| Maximum continuous discharging current | "1500mA" (page 2) | "2500mA" (page 3) | "3C=7500mA" |
+| Protection board, over current detection | "2-5" A, chip R5478 N101CD (page 7) | "4-9" A, chip DW01 (page 8) | Not stated |
+| Plug | "JST-PHR-2P", "Reverse Plug" (page 8) | "XHR-2P", "positive" (page 9) | "JST PH 2.0" |
+
+Links: <https://cdn-shop.adafruit.com/product-files/328/LP785060+2500mAh+3.7V+20190510.pdf>, <https://www.batterypkcell.com/uploads/LP785060-2500mAh-3.7V-AC307046-20230717.pdf> (linked from <https://www.batterypkcell.com/lp603040-lithium-polymer-product>, whose title says "0.5C-1C").
+
+What this means, with the PiSugar's 2.1 to 2.3 A of charge current:
+
+- By the 2023 sheet the charge current is 1.7 to 1.8 times the maximum. The discharge at 6 W is inside it.
+- By the 2019 sheet the charge current is 1.4 to 1.5 times the maximum, and a norns at 5 W already takes more than the 1500 mA of continuous discharge. Its protection board may cut at 2 A. A cell like this one does not suit a norns.
+- You cannot tell from a shop page which one you get. TinyTronics lists the numbers of the 2019 sheet (1.5 A, chip R5478N101CD). Berrybase, Welectron and Eckstein link no data sheet. Ask the shop for the data sheet of the cells it ships, and look at the plug: a 2.5 mm pitch XH plug does not go into the PH header of the PiSugar.
+
+**The plain answer.** Use this case with a PKCELL LP785060 only under these conditions:
+
+1. The shop gives you the 2023 data sheet (2500 mA continuous discharge), or a data sheet with at least that much. A cell rated 1500 mA, as in the 2019 sheet, is not suited.
+2. You charge it from a weak source, with the norns off: a computer's USB 2.0 port or a 5 V 0.5 A charger. That is 2.5 W x 0.97 / 3.7 V = 0.66 A, and 0.71 A with the cell at 3.4 V: under 1250 mA. A 5 V 1 A charger gives 1.31 A at 3.7 V and 1.43 A at 3.4 V, over the 1250 mA of the 2023 sheet by 5 to 14 %. A stronger charger gives 2.1 to 2.3 A. The rule leans on the chip lowering its current for a weak source (IP5312 data sheet, page 7), which I did not test. Measure it once with the PiSugar software (`get battery_i`). A charge at 0.7 A takes about 4 h.
+3. You do not power hungry USB devices from the norns while it runs on the battery.
+
+The two tests of "The battery: what is safe" apply: charge once with your hand on the battery, and see what happens when you plug the charger in while the norns runs.
+
+### Shops
+
+Opened on 2026-12-01. Prices with VAT.
+
+| Shop | What the page says | Price, stock |
+|---|---|---|
+| Berrybase (DE), <https://www.berrybase.de/en/lp-785060-lithium-polymer-lipo-battery-3.7v-2500mah-with-2-pin-jst-connector> | "LP-785060 Lithium-Polymer / LiPo battery, 3.7V, 2500mAh with 2 pin JST connector". "Dimensions: approx. 60.5 x 50.0 x 7.8 mm", "Maximum charging current: 1C=2500mA", "Maximum discharge current: 3C=7500mA", "integrated protection electronics to protect against overcharging, deep discharge and short circuiting", "Connector type: JST PH 2.0", cable "approx. 8cm". No data sheet | 7.70 EUR, "Currently not available" |
+| TinyTronics (NL), <https://www.tinytronics.nl/en/power/batteries/li-po/pkcell-li-po-battery-3.7v-2500mah-jst-ph-lp785060> | "PKCELL Li-Po Battery 3.7V 2500mAh - JST-PH - LP785060". "63 (max)", "51 (max)", "8.1 (max)" mm, "Maximum charging current [mA]: 1500", "Maximum continuous discharge current [A]: 1.5", "Discharge current protection [A]: 3.5 (±1.5)", chip "R5478N101CD", "JST-PH (compatible) female", "If necessary, swap the wires in the battery connector." It links a data sheet that I could not open (the site blocks automatic reads) | 8.50 EUR, "Not in stock", "2-4 Weeks" |
+| Eckstein (DE), <https://eckstein-shop.de/LiPo-Akku-Lithium-Ion-Polymer-Batterie-37V-2500mAh-mit-JST-PHR-2-Stecker-LP785060> | "LiPo Akku Lithium-Ion Polymer Batterie 3,7V 2500mAh mit JST-PHR-2 Stecker LP785060", brand "PKCELL", maker "Shenzhen PKCell Battery Co., Ltd.". No size, no current ratings, no data sheet | 9.95 EUR, stock level "Tier1" ("normalerweise auf Lager"), "ca. 4 - 6 Tage" |
+| Welectron (DE), <https://www.welectron.com/LiPo-Pouch-Battery-785060-37V-2500mAh> | "LiPo Pouch Battery 785060 (3.7V, 2500mAh)", maker "Diverse". "Dimensions: approx. 60 x 50 x 7.8 mm", "Maximum charge current: 1C = 2500mA", "Maximum discharge current: 3C = 7500mA", "Integrated protection circuit", "Type Connector: JST PH 2.0". No data sheet | 6.90 EUR, "Out of stock" |
+
+I looked for a cell of 7.5 to 8.5 mm and about 50 x 60 mm with at least 1C charge and 2C discharge in its maker's data sheet, sold by a shop in Europe, and found none. Berrybase and Welectron state 1C and 3C, but name no data sheet, and the maker's sheets say less. Kiwi Electronics sells the same PKCELL cell, but its page refused automatic reads; a search result shows "Output Current (Max) 1.5A". Searched without a match: ampul.eu (its 2500 mAh cell is a 754070, by its name 70 mm long), Botland (Akyga 2500 mAh, 85 x 50 x 4 mm), Endrich (Jauch LP605060JU, 1850 mAh), EEMB, TME, Mouser, Farnell. Not searched: The Pi Hut, Pimoroni, Reichelt, Conrad, Exp-Tech. A cell that meets both ratings would be a custom pack from a maker, or a bare high rate cell with a protection board of your own.
+
+### Shopping list (30 mm)
+
+The list of the 27 mm case, with two changes:
+
+| Part | Number | Note |
+|---|---|---|
+| Battery | 1 | PKCELL LP785060, 2500 mAh, with protection board. See the conditions above. At most 63.0 x 51.0 x 8.3 mm with the tape under it |
+| Silicone wire 24 AWG, red and black, and 28 or 30 AWG, two colours | 160 mm each | The route is 127 mm in the model. Cut each wire 140 mm long. Out and back, 2 x 140 mm of 24 AWG is 24 mOhm: 28 mV at 1.2 A |
+
+The case screws are the same as in the 27 mm case (see Screws): 5 countersunk M2.5 x 16, 6 socket head M2.5 x 6, 4 standoffs M2.5 x 11, and 2 M2.5 x 8 for the PiSugar.
+
+### The height, and how it was found
+
+The cell lies on the floor and the PiSugar lies over it, parts side down, as in the 27 mm case. The margins are the same: the largest cell is the nominal 7.8 and 0.5, and the parts of the board stay 0.5 above it.
+
+| Level | mm | Why |
+|---|---|---|
+| Floor top, cell underside | 2.0 | |
+| Top of the largest cell | 10.3 | 8.3: the maker's MAX 8.1 (2019) and 0.2 of tape. Nominal 7.8: 9.8 |
+| Lowest part of the PiSugar allowed over the cell | 10.8 | 0.5 above the largest cell |
+| PiSugar parts face | 14.3 | 3.5 of parts under it (the maker's model has 3.2) |
+| PiSugar PCB top | 15.9 | With a 1.6 mm board. It must stay 0.5 under the display connector of the shield, which is 3.1 high |
+| Shield underside | 19.6 | 15.9 + 0.5 + 3.1 = 19.5, and the post that carries the board is on the 0.2 grid, so 19.6. In the 27 mm case 16.8: 2.8 more |
+| Top | 29.8 | 27.0 + 2.8 |
+
+`PI_LIFT` holds the rise. The build finds the smallest one on the 0.2 grid itself. With the board of the maker's model, 1.0 thick with parts 3.2 high (`PS_PCB=1.0 PS_COMP=3.2`), it finds 2.0: a case of 29.0. With a cell of 8.5 at most it finds 3.0: 30.0. I built and checked only 29.8.
+
+What rises by 2.8: the Pi, the shield, the display, the lid, both split lines, every port, jack, LED hole and screw hole, the TRS slider, the SD opening, the PiSugar, its power slider, its USB-C window and its pin holes. What stays: the floor, the floor vents, the feet, the battery bay and the cell.
+
+Only the tray grows, from 19.7 to 22.5 mm. The cover, the travel lid, the display rest, the slider and the power slider have the same shape and the same volume as in the 27 mm case. The travel lid grips the top 7 mm of the case, so it fits as before: pushed down 0.3 mm it runs into the lid face (21.2 mm3), its ribs press 0.1 mm into the walls, and the corners of the jack nuts stay 1.04 mm under its rim.
+
+### The bay and the wires
+
+The maker gives the cell up to 63.0 mm long. The bay of the 27 mm case is 61.7. So the bay here reaches to 0.5 mm from the Pi: 63.4 x 51.3 mm. There is no lane beside the battery.
+
+- The four wires run from the pads under the back edge of the board, over the right end of the battery, to the front. They go down in front of the battery, pass the end of the front rib, which ends 1.0 mm short for them, and pass the floor boss at the front left of the Pi. Then they lie flat under the Pi to its pins. The route is 127 mm in the model. Under the Pi there is 5.2 mm of room: keep each joint under 4.8 mm.
+- The two low stops on the right stand under the edge of the Pi, 0.3 mm below it.
+- The plug of the battery hangs down to 6.3 mm, so the leads have 5.3 mm to turn (27 mm case: 2.5).
+- The SD opening is open to the bottom edge, as in the other cases. Here it is 2.8 mm taller, because the card sits 2.8 mm higher.
+
+### Screws (30 mm)
+
+The same screws as in the 27 mm case. The floor screws sit deeper, so they keep their length:
+
+| Screw | Head | Tip | Thread |
+|---|---|---|---|
+| Lid, M2.5 x 16, countersunk, in a column | 29.7 mm, 0.1 under the face | 13.7 mm | 5.9 mm in the 2.2 mm hole of the column, as in the 27 mm case |
+| Lid, M2.5 x 16, in a standoff | 29.7 mm | 13.7 mm | 2.3 mm between its tip and the tip of the floor screw, as before |
+| Floor, M2.5 x 6, socket head | Seat at 5.4 mm, head end at 2.9 mm: the pocket is 4.8 mm wide and 5.4 mm deep | 11.4 mm | 2.8 mm in the standoff, as before |
+| PiSugar, M2.5 x 8, button head | On the board's nut | | 3.0 mm in the support, 1.6 mm in the nut, 0.8 mm from head to shield, as before |
+
+A ball end hex key reaches the floor screws through the 5.4 mm pocket.
+
+### Print (30 mm)
+
+The same settings and the same plate as the 27 mm case, no supports. PrusaSlicer 2.9.4 gave no warning for any file. The case set project has the settings in it, and slicing it alone gives the same time and filament.
+
+| File in `battery30-square-keys/` | Time | Filament |
+|---|---|---|
+| `case-set_COREONE-PETG-black.3mf`, `.bgcode`: tray, cover, display rest, two sliders, two power sliders, in black | 7 h 13 min | 89.9 g |
+| `tray-and-cover_COREONE-PETG-fine.bgcode` | 6 h 55 min | 86.8 g |
+| `tray-only_COREONE-PETG-fine.bgcode` | 3 h 59 min | 48.2 g |
+| `cover-only_COREONE-PETG-fine.bgcode` | 2 h 55 min | 38.7 g |
+| `travel-lid_COREONE-PETG-fine.bgcode` | 3 h 31 min | 53.3 g |
+| `display-rest_COREONE-PETG-fine.bgcode` | 12 min | 2.7 g |
+| `slider-x2_COREONE-PETG-fine.bgcode` (two sliders) | 5 min | 0.3 g |
+| `power-slider-x2_COREONE-PETG-fine.bgcode` (two power sliders) | 5 min | 0.3 g |
+
+### Checked in the model (30 mm)
+
+Every check of the 27 mm battery case runs here too and passes: no overlap closed, the stack and the cover come down clear, the real jack models clear, the outer skin has no opening without a name, the snaps bite, the cover holds the board and the display, the USB-C plug fits the PiSugar window (0.02 mm at the tightest).
+
+| Check | Result |
+|---|---|
+| Battery 60.5 x 50 x 7.8: overlap with anything | none |
+| Battery 60.5 x 50 x 7.8: gap to the tray (not the floor), the PiSugar, the plug, the leads, the rest of the stack | 0.65, 1.3, 1.95, 1.45, 0.6 mm |
+| Largest battery 63.0 x 51.0 x 8.3: overlap with anything, lying in the bay or on its way down from above | none |
+| Largest battery: gap to the tray, the PiSugar model, the plug, the wires, the jack bodies, the Pi board | 0.15, 0.4, 0.7, 0.1, 0.75, 0.7 mm |
+| Largest battery: room for parts 3.5 high under the board | 0.5 mm |
+| The four wires: overlap | none. 0.2 to the PiSugar, 0.3 to the Pi board, 2.3 to the jack bodies |
+| PiSugar: gap to the tray beside its supports, the cover, the shield, the display connector, the jack bodies | 0.5, 2.0, 1.7, 0.6, 1.7 mm |
+| Power slider: closed, at both ends, the board coming down, held when pushed 0.4 each way, five other knobs | as in the 27 mm case |
+| Activate button: a 1.0 mm pin in the bore | meets the plunger. The pin goes in 12.7 mm from the underside (27 mm case: 9.9) |
+| Front wall webs at the outer face | 1.27 mm or more |
+| Gaps of the stack to the case (jacks, ports, shield, display, slider) | the same as in the 27 mm case |
+| `thin_check.py`, limit 0.8 | tray, power slider, slider, display rest, travel lid: nothing. Cover: the eight halves of the four display springs, 0.6 thick, as in the 27 mm case (here 2.8 mm higher) |
+
+### Not checked on real parts (30 mm)
+
+- Everything in "Not checked on real parts (battery variant)".
+- The cell: its real size, its plug, its polarity and which data sheet it follows.
+- The wires over the right end of the battery and down in front of it. In the model they are one bundle 4.2 x 3.2 mm; real wires lie as they want. Tape them to the floor in front of the battery.
+- The deeper floor screw pocket, 5.4 mm: drive the screws with a ball end key.
+
 ## Sources and license
 
 - Case: [loopmasta/shieldXL-case](https://github.com/loopmasta/shieldXL-case) v55, GPL v3. This rework keeps the outer size
@@ -827,6 +1010,9 @@ All the checks of the square key case run on this variant too and pass: no overl
 - Jack models: `build_snug.py` reads `ref/nrj6hf.stp` (Neutrik NRJ6HF) and `ref/PJ-320B.step` (PJ-320B). They are not in this
   repository, because their makers publish them under their own terms. `tools/fetch_models.sh` gets them from the `3dmodels`
   folder of the shieldXL KiCad files.
+- PiSugar 2 Pro (now 2 Plus) model: [PiSugar/PiSugar](https://github.com/PiSugar/PiSugar), `model_pro/pisugar2pro.STEP`, GPL v3
+  (`ref/pisugar_LICENSE.txt`). The battery variants read it as `ref/pisugar2pro.step`. It is a STEP file, so it is not in git:
+  `tools/fetch_models.sh` gets it.
 - The upstream STEP file is in the loopmasta repository. The script does not read it.
 - Switch S1: E-Switch, data sheet of the EG1390 series.
 - Slider and finish: the H2H case by the same author.
